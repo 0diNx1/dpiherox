@@ -1,0 +1,6 @@
+@import "tailwindcss";
+:root{--bg:#171918;--surface:#232625;--raised:#2b2e2d;--line:#353a38;--text:#e8ebea;--muted:#969e9a;--neon:#34c77f;--cyan:#4fc3e8;color-scheme:dark}
+.light{--bg:#f1f3f2;--surface:#fff;--raised:#f4f6f5;--line:#d9dedc;--text:#141816;--muted:#57605c;--neon:#0b7a46;--cyan:#0e7490;color-scheme:light}
+@theme inline{--color-bg:var(--bg);--color-surface:var(--surface);--color-raised:var(--raised);--color-line:var(--line);--color-text:var(--text);--color-muted:var(--muted);--color-neon:var(--neon);--color-cyan:var(--cyan);--font-sans:var(--font-ui);--font-mono:var(--font-code)}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui),system-ui,sans-serif}
+:focus-visible{outline:2px solid var(--neon);outline-offset:2px}

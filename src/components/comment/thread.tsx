@@ -1,0 +1,61 @@
+import { Markdown } from "@/components/post/markdown";
+import { VoteButtons } from "@/components/post/vote-buttons";
+import { acceptAnswer, removeComment } from "@/lib/actions/social";
+import { ReportForm } from "@/components/post/report-form";
+import { CommentForm } from "./comment-form";
+
+export type Comment = {
+  id: string; parent_id: string | null; author_id: string; body: string; score: number;
+  removed: boolean; created_at: string; author: { username: string };
+};
+type Ctx = {
+  all: Comment[]; postId: string; postAuthor: string; accepted: string | null;
+  viewer?: string; votes: Map<string, number>;
+};
+
+export function Thread({ parent, depth, ctx }: { parent: string | null; depth: number; ctx: Ctx }) {
+  return ctx.all.filter((c) => c.parent_id === parent).map((c) => {
+    const own = ctx.viewer === c.author_id;
+    return (
+      <div key={c.id} className={depth > 0 && depth < 5 ? "ml-2 border-l border-line pl-3 sm:ml-4" : ""}>
+        <div className="py-3">
+          <p className="text-sm text-muted">
+            {c.removed ? "removed" : c.author.username} on {c.created_at.slice(0, 10)}
+            {ctx.accepted === c.id && <strong className="ml-2 text-neon">Accepted answer</strong>}
+          </p>
+          <Markdown text={c.body} />
+          {ctx.viewer && !c.removed && (
+            <div className="flex flex-wrap items-start gap-4 text-sm">
+              <VoteButtons kind="comment" target={c.id} score={c.score} mine={ctx.votes.get(c.id)} disabled={own} />
+              <details className="py-1"><summary className="cursor-pointer">Reply</summary>
+                <CommentForm postId={ctx.postId} parentId={c.id} />
+              </details>
+              {!own && <ReportForm kind="comment" target={c.id} />}
+              {own && (
+                <>
+                  <details className="py-1"><summary className="cursor-pointer">Edit</summary>
+                    <CommentForm postId={ctx.postId} commentId={c.id} initial={c.body} />
+                  </details>
+                  <details className="py-1"><summary className="cursor-pointer text-red-500">Delete</summary>
+                    <form action={removeComment}>
+                      <input type="hidden" name="target" value={c.id} />
+                      <button className="text-red-500">Confirm delete</button>
+                    </form>
+                  </details>
+                </>
+              )}
+              {ctx.viewer === ctx.postAuthor && !own && ctx.accepted !== c.id && (
+                <form action={acceptAnswer} className="py-1">
+                  <input type="hidden" name="post" value={ctx.postId} />
+                  <input type="hidden" name="target" value={c.id} />
+                  <button>Accept answer</button>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
+        <Thread parent={c.id} depth={depth + 1} ctx={ctx} />
+      </div>
+    );
+  });
+}

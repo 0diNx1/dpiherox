@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { ChevronDown, Eye, Heart, MessageSquare } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { Avatar } from "@/components/profile/avatar";
+import { ago, excerpt } from "@/lib/format";
+
+const SIZE = 20;
+const SORTS = {
+  latest: ["last_activity_at", "By latest reply"], new: ["created_at", "Newest"],
+  trending: ["score", "Trending this week"], discussed: ["comment_count", "Most discussed"],
+} as const;
+const pill = "flex items-center gap-1.5 rounded-full border border-line px-3 py-1";
+
+export default async function Forum({ searchParams }: {
+  searchParams: Promise<{ sort?: string; category?: string; page?: string; filter?: string }>;
+}) {
+  const q = await searchParams;
+  const sort = (Object.keys(SORTS).includes(q.sort ?? "") ? q.sort : "latest") as keyof typeof SORTS;
+  const page = Math.min(Math.max(Math.trunc(Number(q.page)) || 1, 1), 1000);
+  const filter = q.filter === "unanswered" || q.filter === "solved" ? q.filter : "all";
+  const db = await createClient();
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+
+  let query = db.from("posts")
+    .select("id,title,body,score,view_count,comment_count,created_at,accepted_comment_id,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url),category:categories!inner(name,slug),replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))")
+    .is("deleted_at", null).eq("replies.removed", false);
+  if (q.category) query = query.eq("category.slug", q.category);
+  if (filter === "unanswered") query = query.eq("comment_count", 0);
+  if (filter === "solved") query = query.not("accepted_comment_id", "is", null);
+  if (sort === "trending") query = query.gte("created_at", weekAgo);
+  const { data, error } = await query
+    .order(SORTS[sort][0], { ascending: false }).order("id")
+    .order("created_at", { referencedTable: "replies", ascending: false })
+    .limit(1, { referencedTable: "replies" })
+    .range((page - 1) * SIZE, page * SIZE);
+  if (error) throw new Error(error.message);
+  const rows = data as any[];
+
+  const href = (s: string, p = 1, f: string = filter) =>
+    `/forum?${new URLSearchParams({ sort: s, page: String(p), filter: f, ...(q.category && { category: q.category }) })}`;
+
+  return (
+    <div className="space-y-3 rounded-lg bg-surface p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      <details key={sort} className="relative w-fit text-sm">
+        <summary className="flex cursor-pointer list-none items-center gap-8 rounded-md bg-raised px-3 py-2">
+          {SORTS[sort][1]}<ChevronDown size={16} />
+        </summary>
+        <div className="absolute z-10 mt-1 w-full min-w-48 rounded-md border border-line bg-raised py-1">
+          {Object.entries(SORTS).map(([k, v]) => <Link key={k} href={href(k)} className="block px-3 py-2 hover:text-neon">{v[1]}</Link>)}
+        </div>
+      </details>
+      <div className="flex gap-1 text-sm capitalize">
+        {["all", "unanswered", "solved"].map((f) => (
+          <Link key={f} href={href(sort, 1, f)} className={`rounded-md px-3 py-2 ${f === filter ? "bg-raised text-neon" : "text-muted"}`}>{f}</Link>
+        ))}
+      </div>
+      </div>
+      {q.category && <p className="text-sm">{rows[0]?.category.name ?? q.category}. <Link href="/forum" className="underline">Show all</Link></p>}
+
+      {rows.slice(0, SIZE).map((p) => {
+        const hot = p.created_at > weekAgo && (p.comment_count >= 10 || p.score >= 10);
+        const reply = p.replies[0];
+        return (
+          <article key={p.id} className={`overflow-hidden rounded-lg border bg-raised ${hot ? "border-neon" : "border-transparent"}`}>
+            {hot && <p className="float-right rounded-bl-lg bg-neon px-3 py-1 text-sm font-semibold text-bg">Hot topic</p>}
+            <div className="space-y-3 p-4">
+              <div className="flex gap-3">
+                <Avatar url={p.author.avatar_url} name={p.author.username} />
+                <div className="min-w-0">
+                  <Link href={`/post/${p.id}`} className="line-clamp-2 break-words font-semibold hover:text-neon">{p.title}</Link>
+                  <p className="text-sm text-muted">
+                    <Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> • {ago(p.created_at)} • {p.category.name}
+                  </p>
+                </div>
+              </div>
+              <p className="line-clamp-2 break-words text-sm">{excerpt(p.body)}</p>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {p.accepted_comment_id && <span className="rounded bg-neon px-2 py-0.5 font-semibold text-bg">Solved</span>}
+                {p.post_tags.map((t: any) => <Link key={t.tags.name} href={`/search?tag=${t.tags.name}`} className="rounded bg-surface px-2 py-0.5 text-cyan">#{t.tags.name}</Link>)}
+              </div>
+              <div className="flex gap-2 text-sm text-muted">
+                <span className={pill} aria-label="score"><Heart size={14} />{p.score}</span>
+                <span className={pill} aria-label="comments"><MessageSquare size={14} />{p.comment_count}</span>
+                <span className={pill} aria-label="views"><Eye size={14} />{p.view_count}</span>
+              </div>
+            </div>
+            {reply && (
+              <Link href={`/post/${p.id}`} className="flex items-center gap-3 border-t border-line px-4 py-3">
+                <Avatar url={reply.author.avatar_url} name={reply.author.username} size={30} />
+                <span className="min-w-0 text-sm">
+                  <span className="block truncate">{excerpt(reply.body)}</span>
+                  <span className="block text-muted">{reply.author.username} • {ago(reply.created_at)}</span>
+                </span>
+              </Link>
+            )}
+          </article>
+        );
+      })}
+      {!rows.length && <p className="py-6 text-center text-muted">No posts here yet. Start the first discussion.</p>}
+      <div className="flex justify-between text-sm">
+        {page > 1 ? <Link href={href(sort, page - 1)}>Previous</Link> : <span />}
+        {rows.length > SIZE && <Link href={href(sort, page + 1)}>Next</Link>}
+      </div>
+    </div>
+  );
+}

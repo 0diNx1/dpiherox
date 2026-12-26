@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { getViewer } from "@/lib/auth";
+import { toggleBookmark } from "@/lib/actions/social";
+import { Markdown } from "@/components/post/markdown";
+import { PostActions } from "@/components/post/post-actions";
+import { VoteButtons } from "@/components/post/vote-buttons";
+import { Thread, type Comment } from "@/components/comment/thread";
+import { CommentForm } from "@/components/comment/comment-form";
+
+export default async function Page({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ tags?: string }>;
+}) {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+  const db = await createClient();
+  const viewer = await getViewer();
+  const [found, list] = await Promise.all([
+    db.from("posts")
+      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,author:profiles!posts_author_id_fkey(username),category:categories(name,slug),post_tags(tags(name))")
+      .eq("id", id).is("deleted_at", null).maybeSingle(),
+    db.from("comments")
+      .select("id,parent_id,author_id,body,score,removed,created_at,author:profiles!comments_author_id_fkey(username)")
+      .eq("post_id", id).is("deleted_at", null).order("created_at").limit(500),
+  ]);
+  if (found.error || list.error) throw new Error("Could not load the post.");
+  if (!found.data) notFound();
+  const post = found.data as any;
+  const comments = list.data as unknown as Comment[];
+
+  const votes = new Map<string, number>();
+  let saved = false;
+  if (viewer) {
+    // Comment ids go in batches so the request URL stays short.
+    const mine = () => db.from("votes").select("post_id,comment_id,value").eq("user_id", viewer.id);
+    const batches = [mine().eq("post_id", id)];
+    for (let i = 0; i < comments.length; i += 100) {
+      batches.push(mine().in("comment_id", comments.slice(i, i + 100).map((c) => c.id)));
+    }
+    const [b, ...found] = await Promise.all([
+      db.from("bookmarks").select("post_id").eq("user_id", viewer.id).eq("post_id", id).maybeSingle(),
+      ...batches,
+    ]);
+    found.forEach((r: any) => r.data?.forEach((x: any) => votes.set(x.comment_id ?? x.post_id, x.value)));
+    saved = !!b.data;
+  }
+  const own = viewer?.id === post.author_id;
+
+  return (
+    <article className="space-y-4 rounded-lg bg-surface p-5">
+      {(await searchParams).tags && <p className="text-red-500">Post saved, but tags failed. Edit to retry.</p>}
+      <h1 className="break-words text-3xl font-bold">{post.title}</h1>
+      <p className="text-sm text-muted">
+        By <Link href={`/profile/${post.author.username}`} className="underline">{post.author.username}</Link> in{" "}
+        <Link href={`/forum?category=${post.category.slug}`} className="underline">{post.category.name}</Link> on{" "}
+        {post.created_at.slice(0, 10)}. {post.view_count} views.
+      </p>
+      <p className="flex flex-wrap gap-2 text-sm text-cyan">
+        {post.post_tags.map((t: any) => (
+          <Link key={t.tags.name} href={`/search?tag=${t.tags.name}`}>#{t.tags.name}</Link>
+        ))}
+      </p>
+      <div className="flex flex-wrap items-center gap-4">
+        <VoteButtons kind="post" target={id} score={post.score} mine={votes.get(id)} disabled={!viewer || own} />
+        {viewer && (
+          <form action={toggleBookmark}>
+            <input type="hidden" name="target" value={id} />
+            <button className="text-sm underline">{saved ? "Remove bookmark" : "Bookmark"}</button>
+          </form>
+        )}
+        <PostActions id={id} owner={own} />
+      </div>
+      <Markdown text={post.body} />
+      <section className="border-t border-line pt-4">
+        <h2 className="text-xl font-semibold">Comments ({post.comment_count})</h2>
+        {viewer ? <CommentForm postId={id} /> : <p><Link href={`/login?next=/post/${id}`} className="underline">Log in</Link> to comment and vote.</p>}
+        <Thread parent={null} depth={0} ctx={{ all: comments, postId: id, postAuthor: post.author_id,
+          accepted: post.accepted_comment_id, viewer: viewer?.id, votes }} />
+      </section>
+    </article>
+  );
+}
