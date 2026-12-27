@@ -76,6 +76,7 @@ export default async function ForumLayout({ children }: { children: React.ReactN
         </section>
         <section className={card}>
           <h2 className="mb-2 text-sm text-muted">More</h2>
+          <Link href="/rules" className={row}><Flag size={18} className="text-muted" />Forum rules</Link>
           <Link href="/about" className={row}><Info size={18} className="text-muted" />About us</Link>
           {viewer && <Link href="/leaderboard" className={row}><Shield size={18} className="text-muted" />Leaderboard</Link>}
         </section>

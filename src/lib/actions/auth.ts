@@ -17,6 +17,8 @@ export async function register(_: State, form: FormData): Promise<State> {
     .safeParse({ ...values, password: text(form, "password") });
   if (!input.success) return { error: input.error.issues[0].message, values };
 
+  if (form.get("agree") !== "on") return { error: "Please accept the forum rules.", values };
+
   const db = await createClient();
   const { data: taken } = await db
     .from("profiles").select("id").eq("username", input.data.username).maybeSingle();

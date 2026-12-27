@@ -1,10 +1,14 @@
 import { z } from "zod";
+import { PASSWORD_RULES } from "./password-rules";
 
 export const email = z.string().trim().email("Enter a valid email address.");
 export const password = z
   .string()
-  .min(10, "Password needs at least 10 characters.")
-  .max(72, "Password can be at most 72 characters.");
+  .max(72, "Password can be at most 72 characters.")
+  .superRefine((value, ctx) => {
+    const missing = PASSWORD_RULES.find(([, test]) => !test(value));
+    if (missing) ctx.addIssue({ code: "custom", message: `Password needs: ${missing[0].toLowerCase()}.` });
+  });
 export const username = z
   .string()
   .trim()
