@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 
-export type CommentState = { error?: string; body?: string };
+export type CommentState = { error?: string; body?: string; ok?: number };
 
 const id = z.uuid();
 const member = () => requireRole(["member", "moderator", "admin"]);
@@ -53,7 +53,7 @@ export async function saveComment(_: CommentState, form: FormData): Promise<Comm
     : await db.from("comments").insert({ ...row, author_id: me.id });
   if (error) return { error: error.message.includes("rate limit") ? "Slow down: wait a minute." : "Could not save.", body };
   refresh();
-  return {};
+  return { ok: Date.now() };
 }
 
 export async function removeComment(form: FormData) {

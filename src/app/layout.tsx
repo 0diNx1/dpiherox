@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
+import { Suspense } from "react";
+import { MobileNav } from "@/components/layout/mobile-nav";
+import { UrlToast } from "@/components/layout/url-toast";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { createClient } from "@/lib/supabase/server";
@@ -29,10 +32,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${ui.variable} ${code.variable}`} suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
-          <Header username={viewer?.username} unread={unread} />
+          <Header unread={unread}
+            user={viewer ? { username: viewer.username, avatarUrl: viewer.avatar_url, staff: viewer.role !== "member" } : undefined} />
           <main className="mx-auto max-w-6xl px-4">{children}</main>
           <Footer />
-          <Toaster position="bottom-right" />
+          <div className="h-16 md:hidden" />
+          <MobileNav />
+          <Toaster position="top-center" />
+          <Suspense><UrlToast /></Suspense>
         </ThemeProvider>
       </body>
     </html>

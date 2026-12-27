@@ -1,3 +1,4 @@
+import { RankBadge } from "@/components/profile/rank-badge";
 import { Markdown } from "@/components/post/markdown";
 import { VoteButtons } from "@/components/post/vote-buttons";
 import { acceptAnswer, removeComment } from "@/lib/actions/social";
@@ -6,7 +7,7 @@ import { CommentForm } from "./comment-form";
 
 export type Comment = {
   id: string; parent_id: string | null; author_id: string; body: string; score: number;
-  removed: boolean; created_at: string; author: { username: string };
+  removed: boolean; created_at: string; author: { username: string; reputation: number; role: string };
 };
 type Ctx = {
   all: Comment[]; postId: string; postAuthor: string; accepted: string | null;
@@ -20,7 +21,7 @@ export function Thread({ parent, depth, ctx }: { parent: string | null; depth: n
       <div key={c.id} className={depth > 0 && depth < 5 ? "ml-2 border-l border-line pl-3 sm:ml-4" : ""}>
         <div className="py-3">
           <p className="text-sm text-muted">
-            {c.removed ? "removed" : c.author.username} on {c.created_at.slice(0, 10)}
+            {c.removed ? "removed" : <>{c.author.username} <RankBadge reputation={c.author.reputation} role={c.author.role} /></>} on {c.created_at.slice(0, 10)}
             {ctx.accepted === c.id && <strong className="ml-2 text-neon">Accepted answer</strong>}
           </p>
           <Markdown text={c.body} />

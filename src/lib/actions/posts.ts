@@ -36,7 +36,7 @@ export async function savePost(_: { error?: string }, form: FormData): Promise<{
     tagError = found.error ?? (await db.from("post_tags").insert(found.data!.map((t) => ({ post_id: data.id, tag_id: t.id })))).error;
   }
   // The post is saved even if tagging fails; the post page says so.
-  redirect(`/post/${data.id}${tagError ? "?tags=failed" : ""}`);
+  redirect(`/post/${data.id}?toast=${id ? "updated" : "published"}${tagError ? "&tags=failed" : ""}`);
 }
 
 export async function deletePost(form: FormData) {
@@ -44,7 +44,7 @@ export async function deletePost(form: FormData) {
   const db = await createClient();
   const { error } = await db.from("posts").delete().eq("id", String(form.get("id"))).eq("author_id", viewer.id);
   if (error) throw new Error("Could not delete the post.");
-  redirect("/forum");
+  redirect("/forum?toast=deleted");
 }
 
 export async function addView(id: string) {

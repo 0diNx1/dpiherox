@@ -1,11 +1,15 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { toast } from "sonner";
 import { saveComment } from "@/lib/actions/social";
 
 export function CommentForm({ postId, parentId, commentId, initial }: {
   postId: string; parentId?: string; commentId?: string; initial?: string;
 }) {
   const [state, submit, pending] = useActionState(saveComment, {});
+  useEffect(() => {
+    if (state.ok) toast.success(commentId ? "Comment updated" : "Reply posted");
+  }, [state.ok, commentId]);
   return (
     <form action={submit} className="space-y-2">
       <input type="hidden" name="post_id" value={postId} />

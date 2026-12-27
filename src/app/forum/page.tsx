@@ -2,8 +2,11 @@ import Link from "next/link";
 import { ChevronDown, Eye, MessageSquare } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Avatar } from "@/components/profile/avatar";
+import { Markdown } from "@/components/post/markdown";
+import { SeeMore } from "@/components/post/see-more";
 import { VoteButtons } from "@/components/post/vote-buttons";
 import { getViewer } from "@/lib/auth";
+import { RankBadge } from "@/components/profile/rank-badge";
 import { ago, excerpt } from "@/lib/format";
 
 const SIZE = 20;
@@ -24,7 +27,7 @@ export default async function Forum({ searchParams }: {
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
 
   let query = db.from("posts")
-    .select("id,author_id,title,body,score,view_count,comment_count,created_at,accepted_comment_id,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url),category:categories!inner(name,slug),replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))")
+    .select("id,author_id,title,body,score,view_count,comment_count,created_at,accepted_comment_id,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,role),category:categories!inner(name,slug),replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))")
     .is("deleted_at", null).eq("replies.removed", false);
   if (q.category) query = query.eq("category.slug", q.category);
   if (filter === "unanswered") query = query.eq("comment_count", 0);
@@ -79,11 +82,13 @@ export default async function Forum({ searchParams }: {
                 <div className="min-w-0">
                   <Link href={`/post/${p.id}`} className="line-clamp-2 break-words font-semibold hover:text-neon">{p.title}</Link>
                   <p className="text-sm text-muted">
-                    <Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> • {ago(p.created_at)} • {p.category.name}
+                    <Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> <RankBadge reputation={p.author.reputation} role={p.author.role} /> • {ago(p.created_at)} • {p.category.name}
                   </p>
                 </div>
               </div>
-              <p className="line-clamp-2 break-words text-sm">{excerpt(p.body)}</p>
+              <SeeMore preview={excerpt(p.body)} long={p.body.length > 140 || /\n|```|!\[/.test(p.body.trim())}>
+                <Markdown text={p.body} />
+              </SeeMore>
               <div className="flex flex-wrap gap-2 text-xs">
                 {p.accepted_comment_id && <span className="rounded bg-neon px-2 py-0.5 font-semibold text-bg">Solved</span>}
                 {p.post_tags.map((t: any) => <Link key={t.tags.name} href={`/search?tag=${t.tags.name}`} className="rounded bg-surface px-2 py-0.5 text-cyan">#{t.tags.name}</Link>)}

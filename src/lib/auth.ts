@@ -13,10 +13,10 @@ export async function getViewer() {
   if (!data?.claims) return null;
   const { data: profile } = await db
     .from("profiles")
-    .select("id,username,role,suspended_until")
+    .select("id,username,role,suspended_until,avatar_url")
     .eq("id", data.claims.sub)
     .single();
-  return profile as { id: string; username: string; role: Role; suspended_until: string | null } | null;
+  return profile as { id: string; username: string; role: Role; suspended_until: string | null; avatar_url: string | null } | null;
 }
 
 export async function requireRole(roles: Role[]) {
