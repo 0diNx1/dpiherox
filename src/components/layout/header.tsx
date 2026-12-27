@@ -1,15 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { Bell, Bookmark, Search, SunMoon, Terminal } from "lucide-react";
+import { Bookmark, Search, SunMoon, Terminal } from "lucide-react";
+import { NotificationBell } from "./notification-bell";
 import { logout } from "@/lib/actions/auth";
 
 const links = [["/forum", "Forum"], ["/categories", "Categories"], ["/leaderboard", "Leaderboard"], ["/about", "About"]];
 
-export function Header({ username }: { username?: string }) {
+export function Header({ username, unread = 0 }: { username?: string; unread?: number }) {
   const { resolvedTheme, setTheme } = useTheme();
   return (
-    <header className="border-b border-line bg-surface">
+    <header className="sticky top-0 z-20 border-b border-line bg-surface">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-sm font-semibold">
         <Link href="/" className="flex items-center gap-2 font-mono text-base text-neon"><Terminal size={22} />DPIHEROX</Link>
         <div className="order-last flex w-full gap-5 overflow-x-auto md:order-none md:w-auto">
@@ -26,7 +27,7 @@ export function Header({ username }: { username?: string }) {
           {username ? (
             <>
               <Link href="/bookmarks" aria-label="Saved posts"><Bookmark size={18} /></Link>
-              <Link href="/notifications" aria-label="Notifications"><Bell size={18} /></Link>
+              <NotificationBell initial={unread} />
               <Link href={`/profile/${username}`} className="max-w-28 truncate">{username}</Link>
               <form action={logout}><button className="text-muted">Log out</button></form>
             </>

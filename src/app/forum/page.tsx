@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { ChevronDown, Eye, Heart, MessageSquare } from "lucide-react";
+import { ChevronDown, Eye, MessageSquare } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Avatar } from "@/components/profile/avatar";
+import { VoteButtons } from "@/components/post/vote-buttons";
+import { getViewer } from "@/lib/auth";
 import { ago, excerpt } from "@/lib/format";
 
 const SIZE = 20;
@@ -22,7 +24,7 @@ export default async function Forum({ searchParams }: {
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
 
   let query = db.from("posts")
-    .select("id,title,body,score,view_count,comment_count,created_at,accepted_comment_id,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url),category:categories!inner(name,slug),replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))")
+    .select("id,author_id,title,body,score,view_count,comment_count,created_at,accepted_comment_id,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url),category:categories!inner(name,slug),replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))")
     .is("deleted_at", null).eq("replies.removed", false);
   if (q.category) query = query.eq("category.slug", q.category);
   if (filter === "unanswered") query = query.eq("comment_count", 0);
@@ -35,6 +37,13 @@ export default async function Forum({ searchParams }: {
     .range((page - 1) * SIZE, page * SIZE);
   if (error) throw new Error(error.message);
   const rows = data as any[];
+  const viewer = await getViewer();
+  const mine = new Map<string, number>();
+  if (viewer && rows.length) {
+    const { data: votes } = await db.from("votes").select("post_id,value")
+      .eq("user_id", viewer.id).in("post_id", rows.map((p) => p.id));
+    votes?.forEach((v) => mine.set(v.post_id, v.value));
+  }
 
   const href = (s: string, p = 1, f: string = filter) =>
     `/forum?${new URLSearchParams({ sort: s, page: String(p), filter: f, ...(q.category && { category: q.category }) })}`;
@@ -62,7 +71,7 @@ export default async function Forum({ searchParams }: {
         const hot = p.created_at > weekAgo && (p.comment_count >= 10 || p.score >= 10);
         const reply = p.replies[0];
         return (
-          <article key={p.id} className={`overflow-hidden rounded-lg border bg-raised ${hot ? "border-neon" : "border-transparent"}`}>
+          <article key={p.id} className={`overflow-hidden rounded-lg border bg-raised transition-colors hover:border-line ${hot ? "border-neon" : "border-transparent"}`}>
             {hot && <p className="float-right rounded-bl-lg bg-neon px-3 py-1 text-sm font-semibold text-bg">Hot topic</p>}
             <div className="space-y-3 p-4">
               <div className="flex gap-3">
@@ -80,8 +89,9 @@ export default async function Forum({ searchParams }: {
                 {p.post_tags.map((t: any) => <Link key={t.tags.name} href={`/search?tag=${t.tags.name}`} className="rounded bg-surface px-2 py-0.5 text-cyan">#{t.tags.name}</Link>)}
               </div>
               <div className="flex gap-2 text-sm text-muted">
-                <span className={pill} aria-label="score"><Heart size={14} />{p.score}</span>
-                <span className={pill} aria-label="comments"><MessageSquare size={14} />{p.comment_count}</span>
+                <VoteButtons variant="like" kind="post" target={p.id} score={p.score} mine={mine.get(p.id)}
+                  disabled={viewer?.id === p.author_id} />
+                <Link href={`/post/${p.id}`} className={`${pill} hover:text-neon`} aria-label="comments"><MessageSquare size={14} />{p.comment_count}</Link>
                 <span className={pill} aria-label="views"><Eye size={14} />{p.view_count}</span>
               </div>
             </div>

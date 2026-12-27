@@ -11,17 +11,21 @@ const member = () => requireRole(["member", "moderator", "admin"]);
 const refresh = () => revalidatePath("/post/[id]", "page");
 const must = ({ error }: { error: unknown }) => { if (error) throw new Error("Action failed."); };
 
-export async function vote(form: FormData) {
+/** Toggles or switches the caller's vote. */
+export async function vote(kind: "post" | "comment", target: string, value: 1 | -1): Promise<{ error?: string }> {
   const me = await member();
-  const column = form.get("kind") === "comment" ? "comment_id" : "post_id";
-  const target = id.parse(form.get("target"));
-  const value = form.get("value") === "1" ? 1 : -1;
+  const column = kind === "comment" ? "comment_id" : "post_id";
+  if (!id.safeParse(target).success || (value !== 1 && value !== -1)) return { error: "Invalid vote." };
   const db = await createClient();
   const { data: old } = await db.from("votes").select("id,value").eq("user_id", me.id).eq(column, target).maybeSingle();
-  if (!old) must(await db.from("votes").insert({ user_id: me.id, [column]: target, value }));
-  else if (old.value === value) must(await db.from("votes").delete().eq("id", old.id));
-  else must(await db.from("votes").update({ value }).eq("id", old.id));
-  refresh();
+  const { error } = !old
+    ? await db.from("votes").insert({ user_id: me.id, [column]: target, value })
+    : old.value === value
+      ? await db.from("votes").delete().eq("id", old.id)
+      : await db.from("votes").update({ value }).eq("id", old.id);
+  if (error) return { error: "Your vote was not saved." };
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function toggleBookmark(form: FormData) {
