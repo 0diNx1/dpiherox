@@ -20,7 +20,7 @@ export default async function ForumLayout({ children }: { children: React.ReactN
     getViewer(),
     db.from("categories").select("name,slug,posts(count)").order("id"),
     db.from("profiles").select("username,avatar_url,reputation,bio").order("reputation", { ascending: false }).limit(1),
-    db.from("profiles").select("username,avatar_url,role").in("role", ["admin", "moderator"]).limit(5),
+    db.from("profiles").select("username,avatar_url,role").eq("role", "moderator").limit(5),
   ]);
   const all = categories.data ?? [];
   const known = groups.flatMap((g) => Object.keys(g.items));
@@ -51,7 +51,7 @@ export default async function ForumLayout({ children }: { children: React.ReactN
       </aside>
       <div className="min-w-0">{children}</div>
       <aside className="space-y-4">
-        {best && (
+        {viewer && best && (
           <section className={card}>
             <h2 className="mb-3 text-sm text-muted">Top contributor</h2>
             <Link href={`/profile/${best.username}`} className="flex items-center gap-3">
@@ -77,7 +77,7 @@ export default async function ForumLayout({ children }: { children: React.ReactN
         <section className={card}>
           <h2 className="mb-2 text-sm text-muted">More</h2>
           <Link href="/about" className={row}><Info size={18} className="text-muted" />About us</Link>
-          <Link href="/leaderboard" className={row}><Shield size={18} className="text-muted" />Leaderboard</Link>
+          {viewer && <Link href="/leaderboard" className={row}><Shield size={18} className="text-muted" />Leaderboard</Link>}
         </section>
       </aside>
     </div>

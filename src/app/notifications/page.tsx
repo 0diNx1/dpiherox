@@ -24,7 +24,7 @@ export default async function Notifications() {
         {data.map((n) => (
           <li key={n.id} className={`py-3 ${n.read_at ? "text-muted" : "font-medium"}`}>
             {n.type === "announcement"
-              ? <p>Announcement: {n.payload.text}</p>
+              ? <p><strong className="text-neon">DPIHEROX</strong>: {n.payload.text}</p>
               : <Link href={`/post/${n.payload.post_id}`}>{n.payload.actor} {verbs[n.type]}</Link>}
             <p className="text-sm text-muted">{n.created_at.slice(0, 10)}{n.read_at ? "" : " (new)"}</p>
           </li>

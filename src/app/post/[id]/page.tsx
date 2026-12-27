@@ -8,6 +8,8 @@ import { RankBadge } from "@/components/profile/rank-badge";
 import { setFlag } from "@/lib/actions/follow";
 import { FollowButton } from "@/components/post/follow-button";
 import { MarkRead } from "@/components/post/mark-read";
+import { LoginWall } from "@/components/layout/login-wall";
+import { excerpt } from "@/lib/format";
 import { Markdown } from "@/components/post/markdown";
 import { PostActions } from "@/components/post/post-actions";
 import { VoteButtons } from "@/components/post/vote-buttons";
@@ -33,6 +35,18 @@ export default async function Page({ params, searchParams }: {
   if (!found.data) notFound();
   const post = found.data as any;
   const comments = list.data as unknown as Comment[];
+  const official = post.pinned && post.author.role === "admin";
+
+  if (!viewer) {
+    return (
+      <article className="space-y-4 rounded-lg bg-surface p-5">
+        <h1 className="break-words text-3xl font-bold">{post.title}</h1>
+        <p className="text-sm text-muted">By {official ? "DPIHEROX" : post.author.username} in {post.category.name}</p>
+        <p className="break-words">{excerpt(post.body)}…</p>
+        <LoginWall popup next={`/post/${id}`} text="Log in to read the full post and its replies." />
+      </article>
+    );
+  }
 
   const votes = new Map<string, number>();
   let saved = false;
@@ -61,7 +75,7 @@ export default async function Page({ params, searchParams }: {
       {(await searchParams).tags && <p className="text-red-500">Post saved, but tags failed. Edit to retry.</p>}
       <h1 className="break-words text-3xl font-bold">{post.title}</h1>
       <p className="text-sm text-muted">
-        By <Link href={`/profile/${post.author.username}`} className="underline">{post.author.username}</Link> <RankBadge reputation={post.author.reputation} role={post.author.role} /> in{" "}
+        By {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${post.author.username}`} className="underline">{post.author.username}</Link> <RankBadge reputation={post.author.reputation} role={post.author.role} /></>} in{" "}
         <Link href={`/forum?category=${post.category.slug}`} className="underline">{post.category.name}</Link> on{" "}
         {post.created_at.slice(0, 10)}. {post.view_count} views.
       </p>

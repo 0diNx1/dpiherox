@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PRIVATE = ["/create", "/settings", "/notifications", "/admin", "/update-password"];
+const PRIVATE = ["/create", "/settings", "/notifications", "/admin", "/update-password", "/leaderboard"];
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

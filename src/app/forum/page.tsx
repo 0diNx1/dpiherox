@@ -7,6 +7,7 @@ import { SeeMore } from "@/components/post/see-more";
 import { VoteButtons } from "@/components/post/vote-buttons";
 import { getViewer } from "@/lib/auth";
 import { RankBadge } from "@/components/profile/rank-badge";
+import { LoginWall } from "@/components/layout/login-wall";
 import { ago, excerpt } from "@/lib/format";
 
 const SIZE = 20;
@@ -20,8 +21,10 @@ export default async function Forum({ searchParams }: {
   searchParams: Promise<{ sort?: string; category?: string; page?: string; filter?: string }>;
 }) {
   const q = await searchParams;
+  const viewer = await getViewer();
+  const limit = viewer ? SIZE : 3; // guests get a short preview
   const sort = (Object.keys(SORTS).includes(q.sort ?? "") ? q.sort : "latest") as keyof typeof SORTS;
-  const page = Math.min(Math.max(Math.trunc(Number(q.page)) || 1, 1), 1000);
+  const page = !viewer ? 1 : Math.min(Math.max(Math.trunc(Number(q.page)) || 1, 1), 1000);
   const filter = q.filter === "unanswered" || q.filter === "solved" ? q.filter : "all";
   const db = await createClient();
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
@@ -38,10 +41,9 @@ export default async function Forum({ searchParams }: {
     .order(SORTS[sort][0], { ascending: false }).order("id")
     .order("created_at", { referencedTable: "replies", ascending: false })
     .limit(1, { referencedTable: "replies" })
-    .range((page - 1) * SIZE, page * SIZE);
+    .range((page - 1) * limit, page * limit);
   if (error) throw new Error(error.message);
   const rows = data as any[];
-  const viewer = await getViewer();
   const mine = new Map<string, number>();
   if (viewer && rows.length) {
     const { data: votes } = await db.from("votes").select("post_id,value")
@@ -78,24 +80,26 @@ export default async function Forum({ searchParams }: {
       </div>
       {q.category && <p className="text-sm">{rows[0]?.category.name ?? q.category}. <Link href="/forum" className="underline">Show all</Link></p>}
 
-      {rows.slice(0, SIZE).map((p) => {
+      {rows.slice(0, limit).map((p) => {
         const hot = p.created_at > weekAgo && (p.comment_count >= 10 || p.score >= 10);
-        const reply = p.replies[0];
+        const reply = viewer ? p.replies[0] : undefined;
+        const official = p.pinned && p.author.role === "admin"; // pinned admin post = announcement
+        const author = official ? "DPIHEROX" : p.author.username;
         return (
           <article key={p.id} className={`overflow-hidden rounded-lg border bg-raised transition-colors hover:border-line ${hot ? "border-neon" : "border-transparent"}`}>
             {hot && <p className="float-right rounded-bl-lg bg-neon px-3 py-1 text-sm font-semibold text-bg">Hot topic</p>}
             <div className="space-y-3 p-4">
               <div className="flex gap-3">
-                <Avatar url={p.author.avatar_url} name={p.author.username} />
+                <Avatar url={official ? null : p.author.avatar_url} name={author} />
                 <div className="min-w-0">
                   <Link href={`/post/${p.id}`} className="line-clamp-2 break-words font-semibold hover:text-neon">{p.title}</Link>
                   <p className="text-sm text-muted">
-                    <Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> <RankBadge reputation={p.author.reputation} role={p.author.role} /> • {ago(p.created_at)} • {p.category.name}
+                    {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> <RankBadge reputation={p.author.reputation} role={p.author.role} /></>} • {ago(p.created_at)} • {p.category.name}
                   </p>
                 </div>
               </div>
-              <SeeMore preview={excerpt(p.body)} long={p.body.length > 140 || /\n|```|!\[/.test(p.body.trim())}>
-                <Markdown text={p.body} />
+              <SeeMore preview={excerpt(p.body)} long={!!viewer && (p.body.length > 140 || /\n|```|!\[/.test(p.body.trim()))}>
+                {viewer && <Markdown text={p.body} />}
               </SeeMore>
               <div className="flex flex-wrap gap-2 text-xs">
                 {p.pinned && <span className="rounded border border-neon px-2 py-0.5 text-neon">Pinned</span>}
@@ -129,9 +133,10 @@ export default async function Forum({ searchParams }: {
         );
       })}
       {!rows.length && <p className="py-6 text-center text-muted">No posts here yet. Start the first discussion.</p>}
+      {!viewer && rows.length > 0 && <LoginWall popup next="/forum" text="Log in to see more discussions and read full posts." />}
       <div className="flex justify-between text-sm">
         {page > 1 ? <Link href={href(sort, page - 1)}>Previous</Link> : <span />}
-        {rows.length > SIZE && <Link href={href(sort, page + 1)}>Next</Link>}
+        {viewer && rows.length > SIZE && <Link href={href(sort, page + 1)}>Next</Link>}
       </div>
     </div>
   );
