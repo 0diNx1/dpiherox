@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth";
 import { isHttps, LINKS } from "@/lib/links";
+import { FollowButton } from "@/components/post/follow-button";
 import { Avatar } from "@/components/profile/avatar";
 import { PostLinks } from "@/components/post/post-links";
 
@@ -27,6 +28,9 @@ export default async function Profile({ params }: { params: Promise<{ username: 
       .order("created_at", { ascending: false }).limit(5),
     getViewer(),
   ]);
+  const following = viewer
+    ? !!(await db.from("user_follows").select("followed_id").eq("user_id", viewer.id).eq("followed_id", user.id).maybeSingle()).data
+    : false;
   const links = user.social_links as Record<string, string>;
   const badges = (user as any).user_achievements.map((u: any) => u.achievements.name as string);
 
@@ -37,6 +41,7 @@ export default async function Profile({ params }: { params: Promise<{ username: 
         <div className="min-w-0">
           <h1 className="break-words text-3xl font-bold">{user.username}</h1>
           <p className="text-sm text-muted">Joined {user.created_at.slice(0, 10)}</p>
+          {viewer && viewer.id !== user.id && <FollowButton kind="user" target={user.id} following={following} />}
           {viewer?.id === user.id && <Link href="/settings" className="text-sm underline">Edit profile</Link>}
         </div>
       </div>

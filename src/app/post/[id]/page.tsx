@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth";
 import { toggleBookmark } from "@/lib/actions/social";
 import { RankBadge } from "@/components/profile/rank-badge";
+import { setFlag } from "@/lib/actions/follow";
+import { FollowButton } from "@/components/post/follow-button";
+import { MarkRead } from "@/components/post/mark-read";
 import { Markdown } from "@/components/post/markdown";
 import { PostActions } from "@/components/post/post-actions";
 import { VoteButtons } from "@/components/post/vote-buttons";
@@ -20,7 +23,7 @@ export default async function Page({ params, searchParams }: {
   const viewer = await getViewer();
   const [found, list] = await Promise.all([
     db.from("posts")
-      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,author:profiles!posts_author_id_fkey(username,reputation,role),category:categories(name,slug),post_tags(tags(name))")
+      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,author:profiles!posts_author_id_fkey(username,reputation,role),category:categories(name,slug),post_tags(tags(name))")
       .eq("id", id).is("deleted_at", null).maybeSingle(),
     db.from("comments")
       .select("id,parent_id,author_id,body,score,removed,created_at,author:profiles!comments_author_id_fkey(username,reputation,role)")
@@ -48,6 +51,10 @@ export default async function Page({ params, searchParams }: {
     saved = !!b.data;
   }
   const own = viewer?.id === post.author_id;
+  const staff = !!viewer && viewer.role !== "member";
+  const following = viewer
+    ? !!(await db.from("post_follows").select("post_id").eq("user_id", viewer.id).eq("post_id", id).maybeSingle()).data
+    : false;
 
   return (
     <article className="space-y-4 rounded-lg bg-surface p-5">
@@ -72,13 +79,24 @@ export default async function Page({ params, searchParams }: {
           </form>
         )}
         <PostActions id={id} owner={own} />
+        {viewer && <FollowButton kind="post" target={id} following={following} />}
+        {staff && (["pinned", "locked"] as const).map((flag) => (
+          <form key={flag} action={setFlag}>
+            <input type="hidden" name="target" value={id} />
+            <input type="hidden" name="flag" value={flag} />
+            <input type="hidden" name="value" value={String(!post[flag])} />
+            <button className="text-sm underline">{flag === "pinned" ? (post.pinned ? "Unpin" : "Pin") : (post.locked ? "Unlock" : "Lock")}</button>
+          </form>
+        ))}
+        {viewer && <MarkRead id={id} replies={post.comment_count} />}
       </div>
       <Markdown text={post.body} />
       <section className="border-t border-line pt-4">
         <h2 className="text-xl font-semibold">Comments ({post.comment_count})</h2>
-        {viewer ? <CommentForm postId={id} /> : <p><Link href={`/login?next=/post/${id}`} className="underline">Log in</Link> to comment and vote.</p>}
+        {post.locked && <p className="my-2 rounded border border-line p-3 text-sm">This discussion is locked. New replies are closed.</p>}
+        {viewer ? (!post.locked || staff) && <CommentForm postId={id} /> : <p><Link href={`/login?next=/post/${id}`} className="underline">Log in</Link> to comment and vote.</p>}
         <Thread parent={null} depth={0} ctx={{ all: comments, postId: id, postAuthor: post.author_id,
-          accepted: post.accepted_comment_id, viewer: viewer?.id, votes }} />
+          accepted: post.accepted_comment_id, viewer: viewer?.id, locked: post.locked, staff, votes }} />
       </section>
     </article>
   );

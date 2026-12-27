@@ -2,6 +2,7 @@
 import { startTransition, useActionState, useState } from "react";
 import { savePost } from "@/lib/actions/posts";
 import { createClient } from "@/lib/supabase/client";
+import { MentionTextarea } from "./mention-textarea";
 import { Markdown } from "./markdown";
 
 type Props = {
@@ -57,8 +58,8 @@ export function PostForm({ userId, categories, post }: Props) {
       </div>
       {preview
         ? <div className={box}><Markdown text={body} /></div>
-        : <textarea rows={16} aria-label="Body in Markdown" placeholder="Write in Markdown"
-            value={body} onChange={(e) => setBody(e.target.value)} className={`${box} font-mono text-sm`} />}
+        : <MentionTextarea rows={16} aria-label="Body in Markdown" placeholder="Write in Markdown"
+            value={body} onValue={setBody} className={`${box} font-mono text-sm`} />}
       <button disabled={pending} className="rounded bg-neon px-5 py-3 font-semibold text-bg disabled:opacity-60">
         {pending ? "Saving…" : post ? "Save changes" : "Publish"}
       </button>

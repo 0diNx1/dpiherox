@@ -11,7 +11,7 @@ export type Comment = {
 };
 type Ctx = {
   all: Comment[]; postId: string; postAuthor: string; accepted: string | null;
-  viewer?: string; votes: Map<string, number>;
+  viewer?: string; locked: boolean; staff: boolean; votes: Map<string, number>;
 };
 
 export function Thread({ parent, depth, ctx }: { parent: string | null; depth: number; ctx: Ctx }) {
@@ -28,9 +28,15 @@ export function Thread({ parent, depth, ctx }: { parent: string | null; depth: n
           {ctx.viewer && !c.removed && (
             <div className="flex flex-wrap items-start gap-4 text-sm">
               <VoteButtons kind="comment" target={c.id} score={c.score} mine={ctx.votes.get(c.id)} disabled={own} />
+              {(!ctx.locked || ctx.staff) && <>
+              <details className="py-1"><summary className="cursor-pointer">Quote</summary>
+                <CommentForm postId={ctx.postId} parentId={c.id}
+                  initial={`> **${c.author.username}** wrote:\n${c.body.slice(0, 600).replace(/^/gm, "> ")}\n\n`} />
+              </details>
               <details className="py-1"><summary className="cursor-pointer">Reply</summary>
                 <CommentForm postId={ctx.postId} parentId={c.id} />
               </details>
+              </>}
               {!own && <ReportForm kind="comment" target={c.id} />}
               {own && (
                 <>

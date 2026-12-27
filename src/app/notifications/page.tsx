@@ -5,6 +5,7 @@ import { markRead } from "@/lib/actions/moderation";
 
 const verbs: Record<string, string> = {
   comment: "commented on your post", reply: "replied to you", upvote: "upvoted you", mention: "mentioned you",
+  follow_post: "published a new post", follow_reply: "replied in a discussion you follow",
 };
 
 export default async function Notifications() {

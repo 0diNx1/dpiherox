@@ -27,13 +27,14 @@ export default async function Forum({ searchParams }: {
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
 
   let query = db.from("posts")
-    .select("id,author_id,title,body,score,view_count,comment_count,created_at,accepted_comment_id,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,role),category:categories!inner(name,slug),replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))")
+    .select("id,author_id,title,body,score,view_count,comment_count,created_at,accepted_comment_id,pinned,locked,last_activity_at,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,role),category:categories!inner(name,slug),replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))")
     .is("deleted_at", null).eq("replies.removed", false);
   if (q.category) query = query.eq("category.slug", q.category);
   if (filter === "unanswered") query = query.eq("comment_count", 0);
   if (filter === "solved") query = query.not("accepted_comment_id", "is", null);
   if (sort === "trending") query = query.gte("created_at", weekAgo);
   const { data, error } = await query
+    .order("pinned", { ascending: false })
     .order(SORTS[sort][0], { ascending: false }).order("id")
     .order("created_at", { referencedTable: "replies", ascending: false })
     .limit(1, { referencedTable: "replies" })
@@ -46,6 +47,13 @@ export default async function Forum({ searchParams }: {
     const { data: votes } = await db.from("votes").select("post_id,value")
       .eq("user_id", viewer.id).in("post_id", rows.map((p) => p.id));
     votes?.forEach((v) => mine.set(v.post_id, v.value));
+  }
+
+  const seen = new Map<string, string>();
+  if (viewer && rows.length) {
+    const { data: reads } = await db.from("post_reads").select("post_id,read_at")
+      .eq("user_id", viewer.id).in("post_id", rows.map((p) => p.id));
+    reads?.forEach((r) => seen.set(r.post_id, r.read_at));
   }
 
   const href = (s: string, p = 1, f: string = filter) =>
@@ -90,6 +98,14 @@ export default async function Forum({ searchParams }: {
                 <Markdown text={p.body} />
               </SeeMore>
               <div className="flex flex-wrap gap-2 text-xs">
+                {p.pinned && <span className="rounded border border-neon px-2 py-0.5 text-neon">Pinned</span>}
+                {p.locked && <span className="rounded border border-line px-2 py-0.5 text-muted">Locked</span>}
+                {viewer && seen.has(p.id) && new Date(p.last_activity_at) > new Date(seen.get(p.id)!) && (
+                  <span className="rounded bg-red-600 px-2 py-0.5 text-white">New replies</span>
+                )}
+                {viewer && !seen.has(p.id) && p.created_at > weekAgo && p.author_id !== viewer.id && (
+                  <span className="rounded bg-cyan px-2 py-0.5 text-bg">Unread</span>
+                )}
                 {p.accepted_comment_id && <span className="rounded bg-neon px-2 py-0.5 font-semibold text-bg">Solved</span>}
                 {p.post_tags.map((t: any) => <Link key={t.tags.name} href={`/search?tag=${t.tags.name}`} className="rounded bg-surface px-2 py-0.5 text-cyan">#{t.tags.name}</Link>)}
               </div>
