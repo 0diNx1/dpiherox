@@ -25,20 +25,21 @@ export default async function Forum({ searchParams }: {
   const limit = viewer ? SIZE : 3; // guests get a short preview
   const sort = (Object.keys(SORTS).includes(q.sort ?? "") ? q.sort : "latest") as keyof typeof SORTS;
   const page = !viewer ? 1 : Math.min(Math.max(Math.trunc(Number(q.page)) || 1, 1), 1000);
-  const filter = q.filter === "unanswered" || q.filter === "solved" ? q.filter : "all";
+  const filter = q.filter === "unanswered" || q.filter === "solved" || (q.filter === "unread" && viewer) ? q.filter : "all";
   const db = await createClient();
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
 
   // Visitors may only read public columns; the database refuses the rest.
-  const shared = "id,author_id,title,official,pinned,locked,score,view_count,comment_count,created_at,last_activity_at,accepted_comment_id,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,public_role),category:categories!inner(name,slug)";
+  const shared = "id,author_id,title,official,pinned,locked,score,view_count,comment_count,created_at,last_activity_at,accepted_comment_id,solved,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,public_role),category:categories!inner(name,slug)";
   const columns: string = viewer
     ? `${shared},body,replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))`
     : `${shared},preview`;
-  let query = db.from("posts").select(columns).is("deleted_at", null);
+  const source = filter === "unread" ? db.rpc("unread_posts").select(columns) : db.from("posts").select(columns);
+  let query = source.is("deleted_at", null);
   if (viewer) query = query.eq("replies.removed", false);
   if (q.category) query = query.eq("category.slug", q.category);
   if (filter === "unanswered") query = query.eq("comment_count", 0);
-  if (filter === "solved") query = query.not("accepted_comment_id", "is", null);
+  if (filter === "solved") query = query.or("solved.eq.true,accepted_comment_id.not.is.null");
   if (sort === "trending") query = query.gte("created_at", weekAgo);
   if (viewer) {
     query = query.order("created_at", { referencedTable: "replies", ascending: false }).limit(1, { referencedTable: "replies" });
@@ -78,7 +79,7 @@ export default async function Forum({ searchParams }: {
         </div>
       </details>
       <div className="flex gap-1 text-sm capitalize">
-        {["all", "unanswered", "solved"].map((f) => (
+        {["all", ...(viewer ? ["unread"] : []), "unanswered", "solved"].map((f) => (
           <Link key={f} href={href(sort, 1, f)} className={`rounded-md px-3 py-2 ${f === filter ? "bg-raised text-neon" : "text-muted"}`}>{f}</Link>
         ))}
       </div>
@@ -113,10 +114,10 @@ export default async function Forum({ searchParams }: {
                 {viewer && seen.has(p.id) && new Date(p.last_activity_at) > new Date(seen.get(p.id)!) && (
                   <span className="rounded bg-red-600 px-2 py-0.5 text-white">New replies</span>
                 )}
-                {viewer && !seen.has(p.id) && p.created_at > weekAgo && p.author_id !== viewer.id && (
+                {viewer && !seen.has(p.id) && (filter === "unread" || p.created_at > weekAgo) && p.author_id !== viewer.id && (
                   <span className="rounded bg-cyan px-2 py-0.5 text-bg">Unread</span>
                 )}
-                {p.accepted_comment_id && <span className="rounded bg-neon px-2 py-0.5 font-semibold text-bg">Solved</span>}
+                {(p.solved || p.accepted_comment_id) && <span className="rounded bg-neon px-2 py-0.5 font-semibold text-bg">Solved</span>}
                 {p.post_tags.map((t: any) => <Link key={t.tags.name} href={`/search?tag=${t.tags.name}`} className="rounded bg-surface px-2 py-0.5 text-cyan">#{t.tags.name}</Link>)}
               </div>
               <div className="flex gap-2 text-sm text-muted">
@@ -138,7 +139,12 @@ export default async function Forum({ searchParams }: {
           </article>
         );
       })}
-      {!rows.length && <p className="py-6 text-center text-muted">No posts here yet. Start the first discussion.</p>}
+      {!rows.length && <p className="py-6 text-center text-muted">{{
+        all: "No posts here yet. Start the first discussion.",
+        unread: "You are all caught up. No unread discussions.",
+        unanswered: "Every discussion has a reply.",
+        solved: "Nothing solved yet. Open your post and choose Mark as solved, or accept a reply.",
+      }[filter as "all" | "unread" | "unanswered" | "solved"]}</p>}
       {!viewer && rows.length > 0 && <LoginWall popup next="/forum" text="Log in to see more discussions and read full posts." />}
       <div className="flex justify-between text-sm">
         {page > 1 ? <Link href={href(sort, page - 1)}>Previous</Link> : <span />}

@@ -1,4 +1,5 @@
 "use client";
+import { Eye, EyeOff, ImagePlus, PenLine } from "lucide-react";
 import { startTransition, useActionState, useState } from "react";
 import { savePost } from "@/lib/actions/posts";
 import { stripExif } from "@/lib/strip-exif";
@@ -51,16 +52,22 @@ export function PostForm({ userId, categories, post }: Props) {
         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
       <input name="tags" aria-label="Tags" placeholder="Tags, comma separated" defaultValue={post?.tags} className={box} />
-      <div className="flex flex-wrap items-center gap-4 text-sm">
-        <button type="button" onClick={() => setPreview(!preview)} className="underline">
-          {preview ? "Edit" : "Preview"}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)} className={`btn ${preview ? "" : "btn-on"}`}>
+          <PenLine size={15} />Write
         </button>
-        <label>Add image <input type="file" accept="image/png,image/jpeg,image/webp"
-          onChange={(e) => upload(e.target.files?.[0])} /></label>
-        <button type="button" className="underline" onClick={() => setBody((b) => `${b}\n\`\`\`spoiler\nflag or solution here\n\`\`\`\n`)}>
-          Add spoiler
+        <button type="button" aria-pressed={preview} onClick={() => setPreview(true)} className={`btn ${preview ? "btn-on" : ""}`}>
+          <Eye size={15} />Preview
         </button>
-        <span aria-live="polite">{note}</span>
+        <label className="btn sm:ml-auto">
+          <ImagePlus size={15} />Upload image
+          <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        <button type="button" className="btn" onClick={() => setBody((b) => `${b}\n\`\`\`spoiler\nflag or solution here\n\`\`\`\n`)}>
+          <EyeOff size={15} />Add spoiler
+        </button>
+        <span aria-live="polite" className="w-full text-sm text-muted">{note}</span>
       </div>
       {preview
         ? <div className={box}><Markdown text={body} /></div>

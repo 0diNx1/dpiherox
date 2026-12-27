@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { Bookmark, CheckCircle2, Lock, Pin } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth";
 import { toggleBookmark } from "@/lib/actions/social";
 import { RankBadge } from "@/components/profile/rank-badge";
-import { setFlag } from "@/lib/actions/follow";
+import { setFlag, setSolved } from "@/lib/actions/follow";
 import { FollowButton } from "@/components/post/follow-button";
 import { MarkRead } from "@/components/post/mark-read";
 import { LoginWall } from "@/components/layout/login-wall";
@@ -41,7 +42,7 @@ export default async function Page({ params, searchParams }: {
   }
   const [found, list] = await Promise.all([
     db.from("posts")
-      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,official,author:profiles!posts_author_id_fkey(username,reputation,public_role),category:categories(name,slug),post_tags(tags(name))")
+      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,official,solved,author:profiles!posts_author_id_fkey(username,reputation,public_role),category:categories(name,slug),post_tags(tags(name))")
       .eq("id", id).is("deleted_at", null).maybeSingle(),
     db.from("comments")
       .select("id,parent_id,author_id,body,score,removed,created_at,author:profiles!comments_author_id_fkey(username,reputation,public_role)")
@@ -94,7 +95,9 @@ export default async function Page({ params, searchParams }: {
         {viewer && (
           <form action={toggleBookmark}>
             <input type="hidden" name="target" value={id} />
-            <button className="text-sm underline">{saved ? "Remove bookmark" : "Bookmark"}</button>
+            <button aria-pressed={saved} className={`btn ${saved ? "btn-on" : ""}`}>
+              <Bookmark size={15} fill={saved ? "currentColor" : "none"} />{saved ? "Saved" : "Save"}
+            </button>
           </form>
         )}
         <PostActions id={id} owner={own} />
@@ -104,9 +107,21 @@ export default async function Page({ params, searchParams }: {
             <input type="hidden" name="target" value={id} />
             <input type="hidden" name="flag" value={flag} />
             <input type="hidden" name="value" value={String(!post[flag])} />
-            <button className="text-sm underline">{flag === "pinned" ? (post.pinned ? "Unpin" : "Pin") : (post.locked ? "Unlock" : "Lock")}</button>
+            <button className={`btn ${post[flag] ? "btn-on" : ""}`}>
+              {flag === "pinned" ? <Pin size={15} /> : <Lock size={15} />}
+              {flag === "pinned" ? (post.pinned ? "Unpin" : "Pin") : (post.locked ? "Unlock" : "Lock")}
+            </button>
           </form>
         ))}
+        {(own || staff) && (
+          <form action={setSolved}>
+            <input type="hidden" name="target" value={id} />
+            <input type="hidden" name="value" value={String(!(post.solved || post.accepted_comment_id))} />
+            <button className={`btn ${post.solved || post.accepted_comment_id ? "btn-on" : ""}`}>
+              <CheckCircle2 size={15} />{post.solved || post.accepted_comment_id ? "Solved (undo)" : "Mark as solved"}
+            </button>
+          </form>
+        )}
         {viewer && <MarkRead id={id} replies={post.comment_count} />}
       </div>
       <Markdown text={post.body} />

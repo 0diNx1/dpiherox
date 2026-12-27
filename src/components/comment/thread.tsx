@@ -1,4 +1,6 @@
 import { RankBadge } from "@/components/profile/rank-badge";
+import { Check, Pencil, Quote, Reply } from "lucide-react";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { Markdown } from "@/components/post/markdown";
 import { VoteButtons } from "@/components/post/vote-buttons";
 import { acceptAnswer, removeComment } from "@/lib/actions/social";
@@ -29,33 +31,28 @@ export function Thread({ parent, depth, ctx }: { parent: string | null; depth: n
             <div className="flex flex-wrap items-start gap-4 text-sm">
               <VoteButtons kind="comment" target={c.id} score={c.score} mine={ctx.votes.get(c.id)} disabled={own} />
               {(!ctx.locked || ctx.staff) && <>
-              <details className="py-1"><summary className="cursor-pointer">Quote</summary>
+              <details className="py-1"><summary className="btn"><Quote size={14} />Quote</summary>
                 <CommentForm postId={ctx.postId} parentId={c.id}
                   initial={`> **${c.author.username}** wrote:\n${c.body.slice(0, 600).replace(/^/gm, "> ")}\n\n`} />
               </details>
-              <details className="py-1"><summary className="cursor-pointer">Reply</summary>
+              <details className="py-1"><summary className="btn"><Reply size={14} />Reply</summary>
                 <CommentForm postId={ctx.postId} parentId={c.id} />
               </details>
               </>}
               {!own && <ReportForm kind="comment" target={c.id} />}
               {own && (
                 <>
-                  <details className="py-1"><summary className="cursor-pointer">Edit</summary>
+                  <details className="py-1"><summary className="btn"><Pencil size={14} />Edit</summary>
                     <CommentForm postId={ctx.postId} commentId={c.id} initial={c.body} />
                   </details>
-                  <details className="py-1"><summary className="cursor-pointer text-red-500">Delete</summary>
-                    <form action={removeComment}>
-                      <input type="hidden" name="target" value={c.id} />
-                      <button className="text-red-500">Confirm delete</button>
-                    </form>
-                  </details>
+                  <ConfirmDelete action={removeComment} name="target" id={c.id} what="comment" done="Comment deleted" />
                 </>
               )}
               {ctx.viewer === ctx.postAuthor && !own && ctx.accepted !== c.id && (
                 <form action={acceptAnswer} className="py-1">
                   <input type="hidden" name="post" value={ctx.postId} />
                   <input type="hidden" name="target" value={c.id} />
-                  <button>Accept answer</button>
+                  <button className="btn"><Check size={14} />Accept answer</button>
                 </form>
               )}
             </div>

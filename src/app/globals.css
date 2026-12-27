@@ -4,3 +4,14 @@
 @theme inline{--color-bg:var(--bg);--color-surface:var(--surface);--color-raised:var(--raised);--color-line:var(--line);--color-text:var(--text);--color-muted:var(--muted);--color-neon:var(--neon);--color-cyan:var(--cyan);--font-sans:var(--font-ui);--font-mono:var(--font-code)}
 body{background:var(--bg);color:var(--text);font-family:var(--font-ui),system-ui,sans-serif}
 :focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+@layer components {
+  .btn{display:inline-flex;align-items:center;gap:.375rem;border:1px solid var(--line);border-radius:.5rem;background:var(--raised);padding:.375rem .75rem;font-size:.875rem;font-weight:500;cursor:pointer;transition:color .15s,border-color .15s;list-style:none}
+  .btn::-webkit-details-marker{display:none}
+  .btn:hover{border-color:var(--neon);color:var(--neon)}
+  .btn:focus-within{outline:2px solid var(--neon);outline-offset:2px}
+  .btn-on{border-color:var(--neon);color:var(--neon)}
+  .btn-primary{background:var(--neon);border-color:var(--neon);color:var(--bg)}
+  .btn-primary:hover{color:var(--bg);filter:brightness(1.1)}
+  .btn-danger{color:#ef4444}
+  .btn-danger:hover{color:#ef4444;border-color:#ef4444}
+}

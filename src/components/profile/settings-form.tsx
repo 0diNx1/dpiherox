@@ -1,4 +1,5 @@
 "use client";
+import { Upload } from "lucide-react";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { saveProfile } from "@/lib/actions/profile";
@@ -46,8 +47,11 @@ export function SettingsForm({ profile }: Props) {
     }}>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <Avatar url={avatar} name={profile.username} size={64} />
-        <input type="file" aria-label="Avatar" accept="image/png,image/jpeg,image/webp"
-          onChange={(e) => upload(e.target.files?.[0])} />
+        <label className="btn">
+          <Upload size={15} />Upload avatar
+          <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
         <span aria-live="polite">{note}</span>
       </div>
       <input type="hidden" name="avatar_url" value={avatar ?? ""} />

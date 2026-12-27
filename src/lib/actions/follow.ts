@@ -28,3 +28,14 @@ export async function setFlag(form: FormData) {
   if (error) throw new Error("Action failed.");
   revalidatePath("/", "layout");
 }
+
+export async function setSolved(form: FormData) {
+  await requireRole(["member", "moderator", "admin"]);
+  const db = await createClient();
+  const { error } = await db.rpc("set_solved", {
+    p: z.uuid().parse(form.get("target")),
+    value: form.get("value") === "true",
+  });
+  if (error) throw new Error("Action failed.");
+  revalidatePath("/", "layout");
+}
