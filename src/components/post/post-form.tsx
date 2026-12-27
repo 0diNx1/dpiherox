@@ -2,7 +2,7 @@
 import { Eye, EyeOff, ImagePlus, PenLine } from "lucide-react";
 import { startTransition, useActionState, useState } from "react";
 import { savePost } from "@/lib/actions/posts";
-import { stripExif } from "@/lib/strip-exif";
+import { prepareImage } from "@/lib/strip-exif";
 import { createClient } from "@/lib/supabase/client";
 import { MentionTextarea } from "./mention-textarea";
 import { Markdown } from "./markdown";
@@ -13,28 +13,41 @@ type Props = {
   post?: { id: string; title: string; body: string; category_id: number; tags: string };
 };
 
+// Uploaded images at the end of the body are shown as thumbnails, not as links.
+const TRAILING = /(?:\s*!\[image\]\([^)\s]+\))+\s*$/;
+const urls = (md: string) => [...md.matchAll(/!\[image\]\(([^)\s]+)\)/g)].map((m) => m[1]);
+
 const box = "w-full rounded border border-line bg-surface px-3 py-2";
 
 export function PostForm({ userId, categories, post }: Props) {
   const [state, submit, pending] = useActionState(savePost, {});
-  const [body, setBody] = useState(post?.body ?? "");
+  const [body, setBody] = useState((post?.body ?? "").replace(TRAILING, ""));
+  const [images, setImages] = useState(() => urls(post?.body.match(TRAILING)?.[0] ?? ""));
+  const [busy, setBusy] = useState(false);
+  const full = [body, ...images.map((u) => `![image](${u})`)].join("\n\n").trim();
   const [preview, setPreview] = useState(false);
   const [note, setNote] = useState("");
 
   async function upload(file?: File) {
     if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
-      return setNote("Use a PNG, JPEG or WebP under 2 MB.");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 15 * 1024 * 1024) {
+      return setNote("Use a PNG, JPEG or WebP under 15 MB.");
     }
+    setBusy(true);
     setNote("Uploading…");
-    const bucket = createClient().storage.from("post-images");
-    const clean = await stripExif(file).catch(() => null);
-    if (!clean || clean.size > 2 * 1024 * 1024) return setNote("Could not process that image. Try a smaller one.");
-    const path = `${userId}/${crypto.randomUUID()}.${clean.type.split("/")[1]}`;
-    const { error } = await bucket.upload(path, clean);
-    if (error) return setNote("Upload failed.");
-    setBody((b) => `${b}\n![image](${bucket.getPublicUrl(path).data.publicUrl})\n`);
-    setNote("Image added.");
+    try {
+      const clean = await prepareImage(file, 2 * 1024 * 1024, 2560);
+      const bucket = createClient().storage.from("post-images");
+      const path = `${userId}/${crypto.randomUUID()}.${clean.type.split("/")[1]}`;
+      const { error } = await bucket.upload(path, clean, { contentType: clean.type });
+      if (error) throw error;
+      setImages((list) => [...list, bucket.getPublicUrl(path).data.publicUrl]);
+      setNote("Image added.");
+    } catch {
+      setNote("Upload failed. Try another image.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -42,7 +55,7 @@ export function PostForm({ userId, categories, post }: Props) {
       onSubmit={(e) => {
         e.preventDefault(); // keeps field values if validation fails
         const data = new FormData(e.currentTarget);
-        data.set("body", body);
+        data.set("body", full);
         startTransition(() => submit(data));
       }}>
       {post && <input type="hidden" name="id" value={post.id} />}
@@ -70,10 +83,21 @@ export function PostForm({ userId, categories, post }: Props) {
         <span aria-live="polite" className="w-full text-sm text-muted">{note}</span>
       </div>
       {preview
-        ? <div className={box}><Markdown text={body} /></div>
+        ? <div className={box}><Markdown text={full} /></div>
         : <MentionTextarea rows={16} aria-label="Body in Markdown" placeholder="Write in Markdown"
             value={body} onValue={setBody} className={`${box} font-mono text-sm`} />}
-      <button disabled={pending} className="rounded bg-neon px-5 py-3 font-semibold text-bg disabled:opacity-60">
+      {images.length > 0 && (
+        <ul aria-label="Attached images" className="flex flex-wrap gap-3">
+          {images.map((url) => (
+            <li key={url} className="relative">
+              <img src={url} alt="Attached" className="h-24 w-24 rounded-lg border border-line object-cover" />
+              <button type="button" aria-label="Remove image" onClick={() => setImages((l) => l.filter((u) => u !== url))}
+                className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-red-600 text-xs text-white">✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button disabled={pending || busy} className="rounded bg-neon px-5 py-3 font-semibold text-bg disabled:opacity-60">
         {pending ? "Saving…" : post ? "Save changes" : "Publish"}
       </button>
       <p aria-live="polite" className="text-red-500">{state.error}</p>

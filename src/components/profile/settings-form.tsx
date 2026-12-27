@@ -3,7 +3,7 @@ import { Upload } from "lucide-react";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { saveProfile } from "@/lib/actions/profile";
-import { stripExif } from "@/lib/strip-exif";
+import { prepareImage } from "@/lib/strip-exif";
 import { createClient } from "@/lib/supabase/client";
 import { LINKS } from "@/lib/links";
 import { Avatar } from "./avatar";
@@ -25,18 +25,21 @@ export function SettingsForm({ profile }: Props) {
 
   async function upload(file?: File) {
     if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 1024 * 1024) {
-      return setNote("Use a PNG, JPEG or WebP under 1 MB.");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 15 * 1024 * 1024) {
+      return setNote("Use a PNG, JPEG or WebP under 15 MB.");
     }
     setNote("Uploading…");
-    const bucket = createClient().storage.from("avatars");
-    const clean = await stripExif(file).catch(() => null);
-    if (!clean || clean.size > 1 * 1024 * 1024) return setNote("Could not process that image. Try a smaller one.");
-    const path = `${profile.id}/${crypto.randomUUID()}.${clean.type.split("/")[1]}`;
-    const { error } = await bucket.upload(path, clean);
-    if (error) return setNote("Upload failed.");
-    setAvatar(bucket.getPublicUrl(path).data.publicUrl);
-    setNote("Uploaded. Save to apply.");
+    try {
+      const clean = await prepareImage(file, 1024 * 1024, 512);
+      const bucket = createClient().storage.from("avatars");
+      const path = `${profile.id}/${crypto.randomUUID()}.${clean.type.split("/")[1]}`;
+      const { error } = await bucket.upload(path, clean, { contentType: clean.type });
+      if (error) throw error;
+      setAvatar(bucket.getPublicUrl(path).data.publicUrl);
+      setNote("Uploaded. Save to apply.");
+    } catch {
+      setNote("Upload failed. Try another image.");
+    }
   }
 
   return (
