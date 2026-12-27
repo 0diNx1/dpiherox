@@ -20,7 +20,7 @@ export default async function ForumLayout({ children }: { children: React.ReactN
     getViewer(),
     db.from("categories").select("name,slug,posts(count)").order("id"),
     db.from("profiles").select("username,avatar_url,reputation,bio").order("reputation", { ascending: false }).limit(1),
-    db.from("profiles").select("username,avatar_url,role").eq("role", "moderator").limit(5),
+    db.from("profiles").select("username,avatar_url,public_role").eq("public_role", "moderator").limit(5),
   ]);
   const all = categories.data ?? [];
   const known = groups.flatMap((g) => Object.keys(g.items));
@@ -69,7 +69,7 @@ export default async function ForumLayout({ children }: { children: React.ReactN
             <Link key={u.username} href={`/profile/${u.username}`} className={row}>
               <Avatar url={u.avatar_url} name={u.username} size={36} />
               <span className="min-w-0"><span className="block truncate text-neon">{u.username}</span>
-                <span className="block text-xs capitalize text-muted">{u.role}</span></span>
+                <span className="block text-xs capitalize text-muted">{u.public_role}</span></span>
             </Link>
           ))}
           {!staff.data?.length && <p className="text-sm text-muted">No staff yet.</p>}

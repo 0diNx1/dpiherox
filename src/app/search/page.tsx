@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PostLinks } from "@/components/post/post-links";
 
@@ -7,14 +8,19 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   const q = String(p.q ?? "").trim().slice(0, 100);
   const tag = /^[a-z0-9-]{2,30}$/.test(String(p.tag)) ? p.tag! : "";
   const db = await createClient();
+  const viewer = await getViewer();
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
   const posts = tag
     ? await db.from("posts").select("id,title,post_tags!inner(tags!inner(name))")
         .eq("post_tags.tags.name", tag).is("deleted_at", null).order("created_at", { ascending: false }).limit(30)
     : q
-      ? await db.from("posts").select("id,title").textSearch("search", q, { type: "websearch", config: "english" })
+      ? viewer
+        ? await db.from("posts").select("id,title").textSearch("search", q, { type: "websearch", config: "english" })
           .is("deleted_at", null).order("created_at", { ascending: false }).limit(30)
+        // Visitors search titles only; post text is closed to them.
+        : await db.from("posts").select("id,title").ilike("title", like)
+            .is("deleted_at", null).order("created_at", { ascending: false }).limit(30)
       : null;
   const others = q && !tag
     ? await Promise.all([

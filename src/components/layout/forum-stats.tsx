@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function ForumStats() {
   const db = await createClient();
-  const count = (t: string) => db.from(t).select("*", { count: "exact", head: true });
+  const count = (t: string) => db.from(t).select("id", { count: "exact", head: true });
   const [members, posts, comments, newest, tags] = await Promise.all([
     count("profiles"), count("posts"), count("comments"),
     db.from("profiles").select("username").order("created_at", { ascending: false }).limit(1),

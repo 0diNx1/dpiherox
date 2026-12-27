@@ -29,18 +29,23 @@ export default async function Forum({ searchParams }: {
   const db = await createClient();
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
 
-  let query = db.from("posts")
-    .select("id,author_id,title,body,score,view_count,comment_count,created_at,accepted_comment_id,pinned,locked,last_activity_at,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,role),category:categories!inner(name,slug),replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))")
-    .is("deleted_at", null).eq("replies.removed", false);
+  // Visitors may only read public columns; the database refuses the rest.
+  const shared = "id,author_id,title,official,pinned,locked,score,view_count,comment_count,created_at,last_activity_at,accepted_comment_id,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,public_role),category:categories!inner(name,slug)";
+  const columns: string = viewer
+    ? `${shared},body,replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))`
+    : `${shared},preview`;
+  let query = db.from("posts").select(columns).is("deleted_at", null);
+  if (viewer) query = query.eq("replies.removed", false);
   if (q.category) query = query.eq("category.slug", q.category);
   if (filter === "unanswered") query = query.eq("comment_count", 0);
   if (filter === "solved") query = query.not("accepted_comment_id", "is", null);
   if (sort === "trending") query = query.gte("created_at", weekAgo);
+  if (viewer) {
+    query = query.order("created_at", { referencedTable: "replies", ascending: false }).limit(1, { referencedTable: "replies" });
+  }
   const { data, error } = await query
     .order("pinned", { ascending: false })
     .order(SORTS[sort][0], { ascending: false }).order("id")
-    .order("created_at", { referencedTable: "replies", ascending: false })
-    .limit(1, { referencedTable: "replies" })
     .range((page - 1) * limit, page * limit);
   if (error) throw new Error(error.message);
   const rows = data as any[];
@@ -82,8 +87,9 @@ export default async function Forum({ searchParams }: {
 
       {rows.slice(0, limit).map((p) => {
         const hot = p.created_at > weekAgo && (p.comment_count >= 10 || p.score >= 10);
-        const reply = viewer ? p.replies[0] : undefined;
-        const official = p.pinned && p.author.role === "admin"; // pinned admin post = announcement
+        const reply = p.replies?.[0];
+        const text: string = p.body ?? p.preview;
+        const official: boolean = p.official;
         const author = official ? "DPIHEROX" : p.author.username;
         return (
           <article key={p.id} className={`overflow-hidden rounded-lg border bg-raised transition-colors hover:border-line ${hot ? "border-neon" : "border-transparent"}`}>
@@ -94,11 +100,11 @@ export default async function Forum({ searchParams }: {
                 <div className="min-w-0">
                   <Link href={`/post/${p.id}`} className="line-clamp-2 break-words font-semibold hover:text-neon">{p.title}</Link>
                   <p className="text-sm text-muted">
-                    {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> <RankBadge reputation={p.author.reputation} role={p.author.role} /></>} • {ago(p.created_at)} • {p.category.name}
+                    {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> <RankBadge reputation={p.author.reputation} role={p.author.public_role} /></>} • {ago(p.created_at)} • {p.category.name}
                   </p>
                 </div>
               </div>
-              <SeeMore preview={excerpt(p.body)} long={!!viewer && (p.body.length > 140 || /\n|```|!\[/.test(p.body.trim()))}>
+              <SeeMore preview={excerpt(text)} long={!!viewer && (text.length > 140 || /\n|```|!\[/.test(text.trim()))}>
                 {viewer && <Markdown text={p.body} />}
               </SeeMore>
               <div className="flex flex-wrap gap-2 text-xs">

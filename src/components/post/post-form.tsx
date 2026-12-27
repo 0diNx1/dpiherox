@@ -1,6 +1,7 @@
 "use client";
 import { startTransition, useActionState, useState } from "react";
 import { savePost } from "@/lib/actions/posts";
+import { stripExif } from "@/lib/strip-exif";
 import { createClient } from "@/lib/supabase/client";
 import { MentionTextarea } from "./mention-textarea";
 import { Markdown } from "./markdown";
@@ -26,8 +27,10 @@ export function PostForm({ userId, categories, post }: Props) {
     }
     setNote("Uploading…");
     const bucket = createClient().storage.from("post-images");
-    const path = `${userId}/${crypto.randomUUID()}.${file.type.split("/")[1]}`;
-    const { error } = await bucket.upload(path, file);
+    const clean = await stripExif(file).catch(() => null);
+    if (!clean || clean.size > 2 * 1024 * 1024) return setNote("Could not process that image. Try a smaller one.");
+    const path = `${userId}/${crypto.randomUUID()}.${clean.type.split("/")[1]}`;
+    const { error } = await bucket.upload(path, clean);
     if (error) return setNote("Upload failed.");
     setBody((b) => `${b}\n![image](${bucket.getPublicUrl(path).data.publicUrl})\n`);
     setNote("Image added.");
@@ -54,6 +57,9 @@ export function PostForm({ userId, categories, post }: Props) {
         </button>
         <label>Add image <input type="file" accept="image/png,image/jpeg,image/webp"
           onChange={(e) => upload(e.target.files?.[0])} /></label>
+        <button type="button" className="underline" onClick={() => setBody((b) => `${b}\n\`\`\`spoiler\nflag or solution here\n\`\`\`\n`)}>
+          Add spoiler
+        </button>
         <span aria-live="polite">{note}</span>
       </div>
       {preview

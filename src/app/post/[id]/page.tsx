@@ -23,30 +23,35 @@ export default async function Page({ params, searchParams }: {
   if (!z.uuid().safeParse(id).success) notFound();
   const db = await createClient();
   const viewer = await getViewer();
+  if (!viewer) {
+    const { data: teaser, error } = await db.from("posts")
+      .select("title,preview,official,author:profiles!posts_author_id_fkey(username),category:categories(name)")
+      .eq("id", id).is("deleted_at", null).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!teaser) notFound();
+    const t = teaser as any;
+    return (
+      <article className="space-y-4 rounded-lg bg-surface p-5">
+        <h1 className="break-words text-3xl font-bold">{t.title}</h1>
+        <p className="text-sm text-muted">By {t.official ? "DPIHEROX" : t.author.username} in {t.category.name}</p>
+        <p className="break-words">{excerpt(t.preview)}…</p>
+        <LoginWall popup next={`/post/${id}`} text="Log in to read the full post and its replies." />
+      </article>
+    );
+  }
   const [found, list] = await Promise.all([
     db.from("posts")
-      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,author:profiles!posts_author_id_fkey(username,reputation,role),category:categories(name,slug),post_tags(tags(name))")
+      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,official,author:profiles!posts_author_id_fkey(username,reputation,public_role),category:categories(name,slug),post_tags(tags(name))")
       .eq("id", id).is("deleted_at", null).maybeSingle(),
     db.from("comments")
-      .select("id,parent_id,author_id,body,score,removed,created_at,author:profiles!comments_author_id_fkey(username,reputation,role)")
+      .select("id,parent_id,author_id,body,score,removed,created_at,author:profiles!comments_author_id_fkey(username,reputation,public_role)")
       .eq("post_id", id).is("deleted_at", null).order("created_at").limit(500),
   ]);
   if (found.error || list.error) throw new Error("Could not load the post.");
   if (!found.data) notFound();
   const post = found.data as any;
   const comments = list.data as unknown as Comment[];
-  const official = post.pinned && post.author.role === "admin";
-
-  if (!viewer) {
-    return (
-      <article className="space-y-4 rounded-lg bg-surface p-5">
-        <h1 className="break-words text-3xl font-bold">{post.title}</h1>
-        <p className="text-sm text-muted">By {official ? "DPIHEROX" : post.author.username} in {post.category.name}</p>
-        <p className="break-words">{excerpt(post.body)}…</p>
-        <LoginWall popup next={`/post/${id}`} text="Log in to read the full post and its replies." />
-      </article>
-    );
-  }
+  const official: boolean = post.official;
 
   const votes = new Map<string, number>();
   let saved = false;
@@ -75,7 +80,7 @@ export default async function Page({ params, searchParams }: {
       {(await searchParams).tags && <p className="text-red-500">Post saved, but tags failed. Edit to retry.</p>}
       <h1 className="break-words text-3xl font-bold">{post.title}</h1>
       <p className="text-sm text-muted">
-        By {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${post.author.username}`} className="underline">{post.author.username}</Link> <RankBadge reputation={post.author.reputation} role={post.author.role} /></>} in{" "}
+        By {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${post.author.username}`} className="underline">{post.author.username}</Link> <RankBadge reputation={post.author.reputation} role={post.author.public_role} /></>} in{" "}
         <Link href={`/forum?category=${post.category.slug}`} className="underline">{post.category.name}</Link> on{" "}
         {post.created_at.slice(0, 10)}. {post.view_count} views.
       </p>

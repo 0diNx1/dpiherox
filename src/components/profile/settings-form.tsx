@@ -2,6 +2,7 @@
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { saveProfile } from "@/lib/actions/profile";
+import { stripExif } from "@/lib/strip-exif";
 import { createClient } from "@/lib/supabase/client";
 import { LINKS } from "@/lib/links";
 import { Avatar } from "./avatar";
@@ -28,8 +29,10 @@ export function SettingsForm({ profile }: Props) {
     }
     setNote("Uploading…");
     const bucket = createClient().storage.from("avatars");
-    const path = `${profile.id}/${crypto.randomUUID()}.${file.type.split("/")[1]}`;
-    const { error } = await bucket.upload(path, file);
+    const clean = await stripExif(file).catch(() => null);
+    if (!clean || clean.size > 1 * 1024 * 1024) return setNote("Could not process that image. Try a smaller one.");
+    const path = `${profile.id}/${crypto.randomUUID()}.${clean.type.split("/")[1]}`;
+    const { error } = await bucket.upload(path, clean);
     if (error) return setNote("Upload failed.");
     setAvatar(bucket.getPublicUrl(path).data.publicUrl);
     setNote("Uploaded. Save to apply.");

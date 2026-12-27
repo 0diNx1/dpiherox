@@ -8,5 +8,5 @@ export function ago(iso: string) {
 
 /** Rough plain-text preview of Markdown. React escapes the result. */
 export const excerpt = (md: string) =>
-  md.replace(/```[\s\S]*?```|!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+  md.replace(/(```|~~~)[\s\S]*?(\1|$)|!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[#>*_`~|]/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
