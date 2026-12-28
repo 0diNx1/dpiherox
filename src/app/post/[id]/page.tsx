@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth";
 import { toggleBookmark } from "@/lib/actions/social";
+import { CountryBadge } from "@/components/profile/country-badge";
 import { RankBadge } from "@/components/profile/rank-badge";
 import { setFlag, setSolved } from "@/lib/actions/follow";
 import { FollowButton } from "@/components/post/follow-button";
@@ -42,10 +43,10 @@ export default async function Page({ params, searchParams }: {
   }
   const [found, list] = await Promise.all([
     db.from("posts")
-      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,official,solved,author:profiles!posts_author_id_fkey(username,reputation,public_role),category:categories(name,slug),post_tags(tags(name))")
+      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,official,solved,author:profiles!posts_author_id_fkey(username,reputation,public_role,country),category:categories(name,slug),post_tags(tags(name))")
       .eq("id", id).is("deleted_at", null).maybeSingle(),
     db.from("comments")
-      .select("id,parent_id,author_id,body,score,removed,created_at,author:profiles!comments_author_id_fkey(username,reputation,public_role)")
+      .select("id,parent_id,author_id,body,score,removed,created_at,author:profiles!comments_author_id_fkey(username,reputation,public_role,country)")
       .eq("post_id", id).is("deleted_at", null).order("created_at").limit(500),
   ]);
   if (found.error || list.error) throw new Error("Could not load the post.");
@@ -81,7 +82,7 @@ export default async function Page({ params, searchParams }: {
       {(await searchParams).tags && <p className="text-red-500">Post saved, but tags failed. Edit to retry.</p>}
       <h1 className="break-words text-3xl font-bold">{post.title}</h1>
       <p className="text-sm text-muted">
-        By {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${post.author.username}`} className="underline">{post.author.username}</Link> <RankBadge reputation={post.author.reputation} role={post.author.public_role} /></>} in{" "}
+        By {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${post.author.username}`} className="underline">{post.author.username}</Link> <RankBadge reputation={post.author.reputation} role={post.author.public_role} /> <CountryBadge code={post.author.country} /></>} in{" "}
         <Link href={`/forum?category=${post.category.slug}`} className="underline">{post.category.name}</Link> on{" "}
         {post.created_at.slice(0, 10)}. {post.view_count} views.
       </p>

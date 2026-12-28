@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Pagination } from "@/components/post/pagination";
+import { CountryBadge } from "@/components/profile/country-badge";
 import { ChevronDown, Eye, MessageSquare } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Avatar } from "@/components/profile/avatar";
@@ -10,7 +13,7 @@ import { RankBadge } from "@/components/profile/rank-badge";
 import { LoginWall } from "@/components/layout/login-wall";
 import { ago, excerpt } from "@/lib/format";
 
-const SIZE = 20;
+const SIZE = 3;
 const SORTS = {
   latest: ["last_activity_at", "By latest reply"], new: ["created_at", "Newest"],
   trending: ["score", "Trending this week"], discussed: ["comment_count", "Most discussed"],
@@ -30,11 +33,12 @@ export default async function Forum({ searchParams }: {
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
 
   // Visitors may only read public columns; the database refuses the rest.
-  const shared = "id,author_id,title,official,pinned,locked,score,view_count,comment_count,created_at,last_activity_at,accepted_comment_id,solved,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,public_role),category:categories!inner(name,slug)";
+  const shared = "id,author_id,title,official,pinned,locked,score,view_count,comment_count,created_at,last_activity_at,accepted_comment_id,solved,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,public_role,country),category:categories!inner(name,slug)";
   const columns: string = viewer
     ? `${shared},body,replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))`
     : `${shared},preview`;
-  const source = filter === "unread" ? db.rpc("unread_posts").select(columns) : db.from("posts").select(columns);
+  const source = filter === "unread" ? db.rpc("unread_posts", {}, { count: "exact" }).select(columns)
+    : db.from("posts").select(columns, { count: "exact" });
   let query = source.is("deleted_at", null);
   if (viewer) query = query.eq("replies.removed", false);
   if (q.category) query = query.eq("category.slug", q.category);
@@ -44,10 +48,11 @@ export default async function Forum({ searchParams }: {
   if (viewer) {
     query = query.order("created_at", { referencedTable: "replies", ascending: false }).limit(1, { referencedTable: "replies" });
   }
-  const { data, error } = await query
+  const { data, error, count } = await query
     .order("pinned", { ascending: false })
     .order(SORTS[sort][0], { ascending: false }).order("id")
-    .range((page - 1) * limit, page * limit);
+    .range((page - 1) * limit, page * limit - 1);
+  if (error?.code === "PGRST103") redirect("/forum"); // page number past the end
   if (error) throw new Error(error.message);
   const rows = data as any[];
   const mine = new Map<string, number>();
@@ -86,7 +91,7 @@ export default async function Forum({ searchParams }: {
       </div>
       {q.category && <p className="text-sm">{rows[0]?.category.name ?? q.category}. <Link href="/forum" className="underline">Show all</Link></p>}
 
-      {rows.slice(0, limit).map((p) => {
+      {rows.map((p) => {
         const hot = p.created_at > weekAgo && (p.comment_count >= 10 || p.score >= 10);
         const reply = p.replies?.[0];
         const text: string = p.body ?? p.preview;
@@ -101,7 +106,7 @@ export default async function Forum({ searchParams }: {
                 <div className="min-w-0">
                   <Link href={`/post/${p.id}`} className="line-clamp-2 break-words font-semibold hover:text-neon">{p.title}</Link>
                   <p className="text-sm text-muted">
-                    {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> <RankBadge reputation={p.author.reputation} role={p.author.public_role} /></>} • {ago(p.created_at)} • {p.category.name}
+                    {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${p.author.username}`}>{p.author.username}</Link> <RankBadge reputation={p.author.reputation} role={p.author.public_role} /> <CountryBadge code={p.author.country} /></>} • {ago(p.created_at)} • {p.category.name}
                   </p>
                 </div>
               </div>
@@ -146,10 +151,7 @@ export default async function Forum({ searchParams }: {
         solved: "Nothing solved yet. Open your post and choose Mark as solved, or accept a reply.",
       }[filter as "all" | "unread" | "unanswered" | "solved"]}</p>}
       {!viewer && rows.length > 0 && <LoginWall popup next="/forum" text="Log in to see more discussions and read full posts." />}
-      <div className="flex justify-between text-sm">
-        {page > 1 ? <Link href={href(sort, page - 1)}>Previous</Link> : <span />}
-        {viewer && rows.length > SIZE && <Link href={href(sort, page + 1)}>Next</Link>}
-      </div>
+      {viewer && <Pagination page={page} pages={Math.ceil((count ?? 0) / limit)} href={(n) => href(sort, n)} />}
     </div>
   );
 }
