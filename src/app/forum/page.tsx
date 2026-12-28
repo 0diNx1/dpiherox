@@ -33,7 +33,7 @@ export default async function Forum({ searchParams }: {
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
 
   // Visitors may only read public columns; the database refuses the rest.
-  const shared = "id,author_id,title,official,pinned,locked,score,view_count,comment_count,created_at,last_activity_at,accepted_comment_id,solved,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,public_role,country),category:categories!inner(name,slug)";
+  const shared = "id,deleted_at,author_id,title,official,pinned,locked,score,view_count,comment_count,created_at,last_activity_at,accepted_comment_id,solved,post_tags(tags(name)),author:profiles!posts_author_id_fkey(username,avatar_url,reputation,public_role,country),category:categories!inner(name,slug)";
   const columns: string = viewer
     ? `${shared},body,replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))`
     : `${shared},preview`;
