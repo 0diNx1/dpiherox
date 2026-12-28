@@ -1,4 +1,5 @@
 "use client";
+import { TEMPLATES } from "@/lib/templates";
 import { Toolbar } from "./draft-toolbar";
 import { useDraft } from "./use-draft";
 import { Eye, EyeOff, ImagePlus, PenLine } from "lucide-react";
@@ -106,6 +107,16 @@ export function PostForm({ userId, categories, post }: Props) {
         </button>
         <span aria-live="polite" className="w-full text-sm text-muted">{note}</span>
       </div>
+      <select aria-label="Insert a template" value="" className="btn"
+        onChange={(e) => {
+          const text = TEMPLATES[e.target.value as keyof typeof TEMPLATES];
+          setBody((b) => (b.trim() ? `${b}\n\n${text}` : text));
+          setPreview(false);
+          draft.touch();
+        }}>
+        <option value="" disabled>Insert a template…</option>
+        {Object.keys(TEMPLATES).map((t) => <option key={t}>{t}</option>)}
+      </select>
       {!preview && <Toolbar onChange={(v) => { setBody(v); draft.touch(); }} />}
       {preview
         ? <div className={box}><Markdown text={full} /></div>

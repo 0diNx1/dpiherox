@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookOpen, Bug, Code, Crosshair, FileSearch, Flag, Globe, GraduationCap, Info, MessageSquare, Network, Shield, Skull, Smartphone, Terminal, Wrench } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth";
+import { OnlineMembers } from "@/components/social/online";
 import { ForumStats } from "@/components/layout/forum-stats";
 import { Avatar } from "@/components/profile/avatar";
 
@@ -62,6 +63,7 @@ export default async function ForumLayout({ children }: { children: React.ReactN
             {best.bio && <p className="mt-3 line-clamp-6 break-words rounded-md bg-raised p-3 text-sm">{best.bio}</p>}
           </section>
         )}
+        {viewer && <OnlineMembers me={viewer.username} />}
         <ForumStats />
         <section className={card}>
           <h2 className="mb-2 text-sm text-muted">Forum staff</h2>

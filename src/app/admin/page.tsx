@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { closeMessageReport } from "@/lib/actions/messages";
 import { moderate } from "@/lib/actions/moderation";
 
 const input = "rounded border border-line bg-surface px-2 py-1";
@@ -63,6 +64,16 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </div>
         ))}
         {!reports.data.length && <p className="text-muted">No open reports.</p>}
+      </Block>
+
+      <Block title="Reported messages">
+        {(await db.from("message_reports").select("id,body,reason,sender:profiles!message_reports_sender_id_fkey(username)")
+          .eq("status", "open").order("id").limit(20)).data?.map((r: any) => (
+          <div key={r.id} className="flex flex-wrap gap-3 py-1">
+            <strong>{r.sender.username}</strong><q className="break-words">{r.body}</q><span className="text-muted">{r.reason}</span>
+            <form action={closeMessageReport}><input type="hidden" name="id" value={r.id} /><button className="underline">Resolve</button></form>
+          </div>
+        ))}
       </Block>
 
       <Block title="Users">

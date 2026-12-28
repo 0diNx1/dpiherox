@@ -60,7 +60,12 @@ export default async function Profile({ params, searchParams }: {
             <span className="rounded-full border-4 border-surface"><Avatar url={user.avatar_url} name={user.username} size={96} /></span>
             {viewer?.id === user.id
               ? <Link href="/settings" className="btn"><Settings size={15} />Edit profile</Link>
-              : viewer && <FollowButton kind="user" target={user.id} following={!!follow?.data} />}
+              : viewer && (
+                <div className="flex gap-2">
+                  <Link href={`/messages/${user.username}`} className="btn !rounded-full">Message</Link>
+                  <FollowButton kind="user" target={user.id} following={!!follow?.data} />
+                </div>
+              )}
           </div>
           <div>
             <h1 className="break-words text-2xl font-bold">{user.username}</h1>

@@ -1,6 +1,7 @@
 import { headings } from "@/lib/headings";
 import { Avatar } from "@/components/profile/avatar";
 import { PostLinks } from "@/components/post/post-links";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Bookmark, CheckCircle2, Lock, Pin } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -20,6 +21,22 @@ import { PostActions } from "@/components/post/post-actions";
 import { VoteButtons } from "@/components/post/vote-buttons";
 import { Thread, type Comment } from "@/components/comment/thread";
 import { CommentForm } from "@/components/comment/comment-form";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) return {};
+  const db = await createClient();
+  // Only public columns, so link-preview bots see the same as visitors.
+  const { data } = await db.from("posts").select("title,preview").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (!data) return {};
+  const description = excerpt(data.preview) || "A discussion on DPIHEROX";
+  return {
+    title: `${data.title} | DPIHEROX`,
+    description,
+    openGraph: { title: data.title, description, type: "article", siteName: "DPIHEROX", url: `/post/${id}`, images: ["/opengraph-image"] },
+    twitter: { card: "summary_large_image", title: data.title, description, images: ["/opengraph-image"] },
+  };
+}
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ tags?: string }>;

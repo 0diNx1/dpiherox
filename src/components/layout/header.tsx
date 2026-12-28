@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useTheme } from "next-themes";
-import { Bookmark, ChevronDown, Info, LogOut, Search, Settings, Shield, SunMoon, Terminal, Trophy, User } from "lucide-react";
+import { Bookmark, ChevronDown, Mail, Info, LogOut, Search, Settings, Shield, SunMoon, Terminal, Trophy, User } from "lucide-react";
 import { logout } from "@/lib/actions/auth";
 import { Avatar } from "@/components/profile/avatar";
 import { NotificationBell } from "./notification-bell";
@@ -62,6 +62,7 @@ export function Header({ user, unread = 0 }: { user?: HeaderUser; unread?: numbe
                 <div className="absolute right-0 mt-2 w-52 overflow-hidden rounded-lg border border-line bg-raised py-1 font-normal shadow-xl">
                   <p className="truncate border-b border-line px-4 py-2 font-semibold">{user.username}</p>
                   <Link href={`/profile/${user.username}`} className={item}><User size={16} />My profile</Link>
+                  <Link href="/messages" className={item}><Mail size={16} />Messages</Link>
                   <Link href="/bookmarks" className={item}><Bookmark size={16} />Saved posts</Link>
                   <Link href="/settings" className={item}><Settings size={16} />Settings</Link>
                   <Link href="/leaderboard" className={`${item} md:hidden`}><Trophy size={16} />Leaderboard</Link>

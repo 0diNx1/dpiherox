@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { markRead } from "@/lib/actions/moderation";
 
 const verbs: Record<string, string> = {
-  comment: "commented on your post", reply: "replied to you", upvote: "upvoted you", mention: "mentioned you",
+  comment: "commented on your post", reply: "replied to you", upvote: "upvoted you", mention: "mentioned you", message: "sent you a message",
   follow_post: "published a new post", follow_reply: "replied in a discussion you follow",
 };
 
@@ -25,7 +25,7 @@ export default async function Notifications() {
           <li key={n.id} className={`py-3 ${n.read_at ? "text-muted" : "font-medium"}`}>
             {n.type === "announcement"
               ? <p><strong className="text-neon">DPIHEROX</strong>: {n.payload.text}</p>
-              : <Link href={`/post/${n.payload.post_id}`}>{n.payload.actor} {verbs[n.type]}</Link>}
+              : <Link href={n.type === "message" ? `/messages/${n.payload.actor}` : `/post/${n.payload.post_id}`}>{n.payload.actor} {verbs[n.type]}</Link>}
             <p className="text-sm text-muted">{n.created_at.slice(0, 10)}{n.read_at ? "" : " (new)"}</p>
           </li>
         ))}
