@@ -37,11 +37,28 @@ export default async function Forum({ searchParams }: {
   const columns: string = viewer
     ? `${shared},body,replies:comments!comments_post_id_fkey(body,created_at,author:profiles!comments_author_id_fkey(username,avatar_url))`
     : `${shared},preview`;
-  const source = filter === "unread" ? db.rpc("unread_posts", {}, { count: "exact" }).select(columns)
-    : db.from("posts").select(columns, { count: "exact" });
+  // Unread: compare recent activity with what this member has opened. Plain table reads only.
+  let unreadIds: string[] | null = null;
+  let unreadError: { code: string; message: string } | null = null;
+  if (filter === "unread" && viewer) {
+    const recent = await db.from("posts").select("id,author_id,last_activity_at").is("deleted_at", null)
+      .order("last_activity_at", { ascending: false }).limit(150);
+    const reads = await db.from("post_reads").select("post_id,read_at").eq("user_id", viewer.id)
+      .in("post_id", (recent.data ?? []).map((p) => p.id));
+    unreadError = recent.error ?? reads.error;
+    const readAt = new Map((reads.data ?? []).map((r) => [r.post_id, Date.parse(r.read_at)]));
+    unreadIds = (recent.data ?? [])
+      .filter((p) => {
+        const read = readAt.get(p.id);
+        return read === undefined ? p.author_id !== viewer.id : Date.parse(p.last_activity_at) > read;
+      })
+      .map((p) => p.id);
+  }
+  const source = db.from("posts").select(columns, { count: "exact" });
   let query = source.is("deleted_at", null);
   if (viewer) query = query.eq("replies.removed", false);
   if (q.category) query = query.eq("category.slug", q.category);
+  if (unreadIds) query = query.in("id", unreadIds);
   if (filter === "unanswered") query = query.eq("comment_count", 0);
   if (filter === "solved") query = query.or("solved.eq.true,accepted_comment_id.not.is.null");
   if (sort === "trending") query = query.gte("created_at", weekAgo);
@@ -53,7 +70,17 @@ export default async function Forum({ searchParams }: {
     .order(SORTS[sort][0], { ascending: false }).order("id")
     .range((page - 1) * limit, page * limit - 1);
   if (error?.code === "PGRST103") redirect("/forum"); // page number past the end
-  if (error) throw new Error(error.message);
+  const failure = unreadError ?? error;
+  if (failure) {
+    console.error("forum query", failure);
+    return (
+      <div className="space-y-2 rounded-lg bg-surface p-4">
+        <p className="font-semibold">Could not load this list.</p>
+        <p className="break-words font-mono text-sm text-muted">{failure.code}: {failure.message}</p>
+        <Link href="/forum" className="btn">Show all discussions</Link>
+      </div>
+    );
+  }
   const rows = data as any[];
   const mine = new Map<string, number>();
   if (viewer && rows.length) {
