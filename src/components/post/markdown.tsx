@@ -1,3 +1,4 @@
+import { slug } from "@/lib/headings";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSanitize from "rehype-sanitize";
@@ -8,6 +9,8 @@ import "./markdown.css";
 
 const storage = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/post-images/`;
 
+const plain = (n: any): string => n?.value ?? n?.children?.map(plain).join("") ?? "";
+
 export function Markdown({ text }: { text: string }) {
   return (
     <div className="md">
@@ -15,6 +18,9 @@ export function Markdown({ text }: { text: string }) {
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeSanitize, rehypeHighlight]}
         components={{
+          h1: ({ children, node }) => <h2 id={slug(plain(node))}>{children}</h2>,
+          h2: ({ children, node }) => <h2 id={slug(plain(node))}>{children}</h2>,
+          h3: ({ children, node }) => <h3 id={slug(plain(node))}>{children}</h3>,
           // A ```spoiler fence stays hidden until clicked; other fences get a copy button.
           pre: ({ children, node }) => {
             const code = node?.children[0] as { properties?: { className?: string[] } } | undefined;

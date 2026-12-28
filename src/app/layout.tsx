@@ -34,7 +34,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
           <Header unread={unread}
             user={viewer ? { username: viewer.username, avatarUrl: viewer.avatar_url, staff: viewer.role !== "member" } : undefined} />
-          <main className="mx-auto max-w-6xl px-4">{children}</main>
+          <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-neon focus:px-3 focus:py-2 focus:text-bg">Skip to content</a>
+          <main id="content" tabIndex={-1} className="mx-auto max-w-6xl px-4">{children}</main>
           <Footer />
           <div className="h-16 md:hidden" />
           <MobileNav />

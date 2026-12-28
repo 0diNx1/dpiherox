@@ -47,7 +47,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="space-y-8 py-8 text-sm">
       <h1 className="text-3xl font-bold">Admin dashboard</h1>
-      {q.failed && <p className="text-red-500">Action failed or is not permitted.</p>}
+      {q.failed && <p className="text-danger">Action failed or is not permitted.</p>}
       <p className="font-mono text-cyan">{users.count} users, {posts.count} posts, {comments.count} comments</p>
 
       <Block title="Open reports">

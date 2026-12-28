@@ -24,7 +24,7 @@ export function CommentForm({ postId, parentId, commentId, initial }: {
       <button disabled={pending} className="rounded border border-line px-4 py-2 text-sm">
         {pending ? "Saving…" : "Save comment"}
       </button>
-      <p aria-live="polite" className="text-red-500">{state.error}</p>
+      <p aria-live="polite" className="text-danger">{state.error}</p>
     </form>
   );
 }

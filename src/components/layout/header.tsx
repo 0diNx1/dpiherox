@@ -68,7 +68,7 @@ export function Header({ user, unread = 0 }: { user?: HeaderUser; unread?: numbe
                   <Link href="/about" className={`${item} md:hidden`}><Info size={16} />About</Link>
                   {user.staff && <Link href="/admin" className={item}><Shield size={16} />Admin dashboard</Link>}
                   <form action={logout} className="border-t border-line">
-                    <button className={`${item} text-red-500`}><LogOut size={16} />Log out</button>
+                    <button className={`${item} text-danger`}><LogOut size={16} />Log out</button>
                   </form>
                 </div>
               </details>

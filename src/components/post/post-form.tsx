@@ -1,4 +1,6 @@
 "use client";
+import { Toolbar } from "./draft-toolbar";
+import { useDraft } from "./use-draft";
 import { Eye, EyeOff, ImagePlus, PenLine } from "lucide-react";
 import { startTransition, useActionState, useState } from "react";
 import { savePost } from "@/lib/actions/posts";
@@ -24,9 +26,24 @@ export function PostForm({ userId, categories, post }: Props) {
   const [body, setBody] = useState((post?.body ?? "").replace(TRAILING, ""));
   const [images, setImages] = useState(() => urls(post?.body.match(TRAILING)?.[0] ?? ""));
   const [busy, setBusy] = useState(false);
+  const draftKey = `draft:${userId}:${post?.id ?? "new"}`;
   const full = [body, ...images.map((u) => `![image](${u})`)].join("\n\n").trim();
   const [preview, setPreview] = useState(false);
   const [note, setNote] = useState("");
+
+  const draft = useDraft(draftKey, full);
+
+  function restore() {
+    const d = draft.saved!;
+    const fields = draft.form.current!.elements;
+    for (const name of ["title", "category_id", "tags"] as const) {
+      (fields.namedItem(name) as HTMLInputElement).value = d[name] ?? "";
+    }
+    setBody(d.body.replace(TRAILING, ""));
+    setImages(urls(d.body.match(TRAILING)?.[0] ?? ""));
+    draft.done(false);
+    draft.touch();
+  }
 
   async function upload(file?: File) {
     if (!file) return;
@@ -51,13 +68,20 @@ export function PostForm({ userId, categories, post }: Props) {
   }
 
   return (
-    <form className="space-y-4 py-8"
+    <form ref={draft.form} onInput={draft.touch} className="space-y-4 py-8"
       onSubmit={(e) => {
         e.preventDefault(); // keeps field values if validation fails
         const data = new FormData(e.currentTarget);
         data.set("body", full);
         startTransition(() => submit(data));
       }}>
+      {draft.saved && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-neon p-3 text-sm">
+          You have an unsent draft.
+          <button type="button" className="btn btn-primary" onClick={restore}>Restore</button>
+          <button type="button" className="btn" onClick={() => draft.done(true)}>Discard</button>
+        </div>
+      )}
       {post && <input type="hidden" name="id" value={post.id} />}
       <input name="title" required aria-label="Title" placeholder="Title" defaultValue={post?.title} className={box} />
       <select name="category_id" required aria-label="Category" defaultValue={post?.category_id ?? ""} className={box}>
@@ -82,6 +106,7 @@ export function PostForm({ userId, categories, post }: Props) {
         </button>
         <span aria-live="polite" className="w-full text-sm text-muted">{note}</span>
       </div>
+      {!preview && <Toolbar onChange={(v) => { setBody(v); draft.touch(); }} />}
       {preview
         ? <div className={box}><Markdown text={full} /></div>
         : <MentionTextarea rows={16} aria-label="Body in Markdown" placeholder="Write in Markdown"
@@ -100,7 +125,7 @@ export function PostForm({ userId, categories, post }: Props) {
       <button disabled={pending || busy} className="rounded bg-neon px-5 py-3 font-semibold text-bg disabled:opacity-60">
         {pending ? "Saving…" : post ? "Save changes" : "Publish"}
       </button>
-      <p aria-live="polite" className="text-red-500">{state.error}</p>
+      <p aria-live="polite" className="text-danger">{state.error}</p>
     </form>
   );
 }

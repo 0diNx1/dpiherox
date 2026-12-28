@@ -18,6 +18,13 @@ export function UrlToast() {
     const key = params.get("toast");
     if (!key || !messages[key]) return;
     toast.success(messages[key], { id: key });
+    // The post was saved, so its local draft is no longer needed.
+    if (key !== "deleted") {
+      const draft = key === "published" ? ":new" : `:${path.split("/")[2]}`;
+      try {
+        Object.keys(localStorage).filter((k) => k.startsWith("draft:") && k.endsWith(draft)).forEach((k) => localStorage.removeItem(k));
+      } catch {}
+    }
     const rest = new URLSearchParams(params);
     rest.delete("toast");
     router.replace(rest.size ? `${path}?${rest}` : path, { scroll: false });

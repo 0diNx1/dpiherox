@@ -1,3 +1,6 @@
+import { headings } from "@/lib/headings";
+import { Avatar } from "@/components/profile/avatar";
+import { PostLinks } from "@/components/post/post-links";
 import Link from "next/link";
 import { Bookmark, CheckCircle2, Lock, Pin } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -43,7 +46,7 @@ export default async function Page({ params, searchParams }: {
   }
   const [found, list] = await Promise.all([
     db.from("posts")
-      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,official,solved,author:profiles!posts_author_id_fkey(username,reputation,public_role,country),category:categories(name,slug),post_tags(tags(name))")
+      .select("id,title,body,score,view_count,comment_count,created_at,author_id,accepted_comment_id,pinned,locked,official,solved,author:profiles!posts_author_id_fkey(username,reputation,public_role,country,avatar_url,bio,created_at),category:categories(name,slug),post_tags(tags(name))")
       .eq("id", id).is("deleted_at", null).maybeSingle(),
     db.from("comments")
       .select("id,parent_id,author_id,body,score,removed,created_at,author:profiles!comments_author_id_fkey(username,reputation,public_role,country)")
@@ -55,6 +58,10 @@ export default async function Page({ params, searchParams }: {
   const comments = list.data as unknown as Comment[];
   const official: boolean = post.official;
 
+  const toc = headings(post.body);
+  const related = (await db.from("posts").select("id,title,categories!inner(slug)")
+    .eq("categories.slug", post.category.slug).neq("id", id).is("deleted_at", null)
+    .order("score", { ascending: false }).limit(4)).data ?? [];
   const votes = new Map<string, number>();
   let saved = false;
   if (viewer) {
@@ -79,7 +86,7 @@ export default async function Page({ params, searchParams }: {
 
   return (
     <article className="space-y-4 rounded-lg bg-surface p-5">
-      {(await searchParams).tags && <p className="text-red-500">Post saved, but tags failed. Edit to retry.</p>}
+      {(await searchParams).tags && <p className="text-danger">Post saved, but tags failed. Edit to retry.</p>}
       <h1 className="break-words text-3xl font-bold">{post.title}</h1>
       <p className="text-sm text-muted">
         By {official ? <strong className="text-neon">DPIHEROX</strong> : <><Link href={`/profile/${post.author.username}`} className="underline">{post.author.username}</Link> <RankBadge reputation={post.author.reputation} role={post.author.public_role} /> <CountryBadge code={post.author.country} /></>} in{" "}
@@ -125,7 +132,34 @@ export default async function Page({ params, searchParams }: {
         )}
         {viewer && <MarkRead id={id} replies={post.comment_count} />}
       </div>
+      {toc.length >= 3 && (
+        <nav aria-label="Contents" className="rounded-lg border border-line bg-raised p-3 text-sm">
+          <h2 className="mb-1 font-semibold">Contents</h2>
+          <ul>
+            {toc.map((h, i) => (
+              <li key={i} style={{ paddingLeft: (h.level - 1) * 12 }}><a href={`#${h.id}`} className="block py-1 hover:text-neon">{h.text}</a></li>
+            ))}
+          </ul>
+        </nav>
+      )}
       <Markdown text={post.body} />
+      <aside aria-label="Author" className="flex gap-4 rounded-lg bg-raised p-4">
+        <Avatar url={official ? null : post.author.avatar_url} name={official ? "DPIHEROX" : post.author.username} size={56} />
+        {official ? <p className="self-center font-semibold text-neon">DPIHEROX</p> : (
+          <div className="min-w-0 text-sm">
+            <p className="flex flex-wrap items-center gap-2">
+              <Link href={`/profile/${post.author.username}`} className="text-base font-semibold hover:text-neon">{post.author.username}</Link>
+              <RankBadge reputation={post.author.reputation} role={post.author.public_role} />
+              <CountryBadge code={post.author.country} />
+            </p>
+            <p className="text-muted">{post.author.reputation} reputation, joined {post.author.created_at.slice(0, 10)}</p>
+            {post.author.bio && <p className="line-clamp-3 break-words">{post.author.bio}</p>}
+          </div>
+        )}
+      </aside>
+      {related.length > 0 && (
+        <section><h2 className="font-semibold">Related posts</h2><PostLinks posts={related} empty="" /></section>
+      )}
       <section className="border-t border-line pt-4">
         <h2 className="text-xl font-semibold">Comments ({post.comment_count})</h2>
         {post.locked && <p className="my-2 rounded border border-line p-3 text-sm">This discussion is locked. New replies are closed.</p>}

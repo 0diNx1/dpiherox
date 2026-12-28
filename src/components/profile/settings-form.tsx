@@ -10,7 +10,7 @@ import { LINKS } from "@/lib/links";
 import { Avatar } from "./avatar";
 
 type Props = {
-  profile: { id: string; username: string; bio: string | null; avatar_url: string | null; country: string | null; social_links: Record<string, string> };
+  profile: { id: string; username: string; bio: string | null; avatar_url: string | null; cover_url: string | null; country: string | null; social_links: Record<string, string> };
 };
 const box = "mt-1 w-full rounded border border-line bg-surface px-3 py-2";
 
@@ -18,6 +18,23 @@ export function SettingsForm({ profile }: Props) {
   const [state, submit, pending] = useActionState(saveProfile, {});
   const [avatar, setAvatar] = useState(profile.avatar_url);
   const [note, setNote] = useState("");
+  const [cover, setCover] = useState(profile.cover_url);
+
+  async function uploadCover(file?: File) {
+    if (!file) return;
+    setNote("Uploading…");
+    try {
+      const clean = await prepareImage(file, 1024 * 1024, 1600);
+      const bucket = createClient().storage.from("avatars");
+      const path = `${profile.id}/${crypto.randomUUID()}.${clean.type.split("/")[1]}`;
+      const { error } = await bucket.upload(path, clean, { contentType: clean.type });
+      if (error) throw error;
+      setCover(bucket.getPublicUrl(path).data.publicUrl);
+      setNote("Cover uploaded. Save to apply.");
+    } catch {
+      setNote("Upload failed. Try another image.");
+    }
+  }
 
   useEffect(() => {
     if (state.message) toast.success(state.message);
@@ -58,6 +75,15 @@ export function SettingsForm({ profile }: Props) {
         </label>
         <span aria-live="polite">{note}</span>
       </div>
+      {cover && <img src={cover} alt="Cover preview" className="h-28 w-full rounded-lg object-cover" />}
+      <div className="flex flex-wrap gap-2">
+        <label className="btn"><Upload size={15} />Upload cover
+          <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => { uploadCover(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        {cover && <button type="button" className="btn" onClick={() => setCover(null)}>Remove cover</button>}
+      </div>
+      <input type="hidden" name="cover_url" value={cover ?? ""} />
       <input type="hidden" name="avatar_url" value={avatar ?? ""} />
       <label className="block">Username<input name="username" required defaultValue={profile.username} className={box} /></label>
       <label className="block">Bio<textarea name="bio" rows={4} maxLength={500} defaultValue={profile.bio ?? ""} className={box} /></label>
@@ -75,7 +101,7 @@ export function SettingsForm({ profile }: Props) {
       <button disabled={pending} className="rounded bg-neon px-5 py-3 font-semibold text-bg">
         {pending ? "Saving…" : "Save profile"}
       </button>
-      <p aria-live="polite" className={state.error ? "text-red-500" : "text-neon"}>{state.error ?? state.message}</p>
+      <p aria-live="polite" className={state.error ? "text-danger" : "text-neon"}>{state.error ?? state.message}</p>
     </form>
   );
 }

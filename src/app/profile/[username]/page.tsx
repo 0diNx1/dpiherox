@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Award, CalendarDays, FileText, MessageSquare, Settings, Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth";
-import { isHttps, LINKS } from "@/lib/links";
+import { isAvatar, isHttps, LINKS } from "@/lib/links";
 import { FollowButton } from "@/components/post/follow-button";
 import { PostLinks } from "@/components/post/post-links";
 import { Avatar } from "@/components/profile/avatar";
@@ -22,7 +22,7 @@ export default async function Profile({ params, searchParams }: {
   const tab = q === "comments" || q === "writeups" ? q : "posts";
   const db = await createClient();
   const { data: user, error } = await db.from("profiles")
-    .select("id,username,bio,avatar_url,social_links,reputation,public_role,country,created_at,user_achievements(achievements(name))")
+    .select("id,username,bio,avatar_url,social_links,reputation,public_role,country,cover_url,created_at,user_achievements(achievements(name))")
     .eq("username", username).maybeSingle();
   if (error) throw new Error(error.message);
   if (!user) notFound();
@@ -52,9 +52,11 @@ export default async function Profile({ params, searchParams }: {
   return (
     <div className="space-y-4">
       <section className="overflow-hidden rounded-lg bg-surface">
-        <div className="h-24 border-b border-line bg-raised [background-image:linear-gradient(var(--line)_1px,transparent_1px),linear-gradient(90deg,var(--line)_1px,transparent_1px)] [background-size:24px_24px]" />
+        {isAvatar(user.cover_url)
+          ? <img src={user.cover_url} alt="" className="h-32 w-full object-cover sm:h-44" />
+          : <div className="h-24 border-b border-line bg-raised [background-image:linear-gradient(var(--line)_1px,transparent_1px),linear-gradient(90deg,var(--line)_1px,transparent_1px)] [background-size:24px_24px]" />}
         <div className="space-y-3 p-4">
-          <div className="-mt-16 flex flex-wrap items-end justify-between gap-3">
+          <div className="relative -mt-16 flex flex-wrap items-end justify-between gap-3">
             <span className="rounded-full border-4 border-surface"><Avatar url={user.avatar_url} name={user.username} size={96} /></span>
             {viewer?.id === user.id
               ? <Link href="/settings" className="btn"><Settings size={15} />Edit profile</Link>

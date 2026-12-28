@@ -1,7 +1,7 @@
 @import "tailwindcss";
-:root{--bg:#171918;--surface:#232625;--raised:#2b2e2d;--line:#353a38;--text:#e8ebea;--muted:#969e9a;--neon:#34c77f;--cyan:#4fc3e8;color-scheme:dark}
-.light{--bg:#f1f3f2;--surface:#fff;--raised:#f4f6f5;--line:#d9dedc;--text:#141816;--muted:#57605c;--neon:#0b7a46;--cyan:#0e7490;color-scheme:light}
-@theme inline{--color-bg:var(--bg);--color-surface:var(--surface);--color-raised:var(--raised);--color-line:var(--line);--color-text:var(--text);--color-muted:var(--muted);--color-neon:var(--neon);--color-cyan:var(--cyan);--font-sans:var(--font-ui);--font-mono:var(--font-code)}
+:root{--bg:#171918;--surface:#232625;--raised:#2b2e2d;--line:#353a38;--text:#e8ebea;--muted:#969e9a;--neon:#34c77f;--cyan:#4fc3e8;--danger:#ff7b7b;--gold:#fbbf24;--mod:#e879f9;color-scheme:dark}
+.light{--bg:#f1f3f2;--surface:#fff;--raised:#f4f6f5;--line:#d9dedc;--text:#141816;--muted:#57605c;--neon:#0b7a46;--cyan:#0e7490;--danger:#b91c1c;--gold:#92400e;--mod:#a21caf;color-scheme:light}
+@theme inline{--color-bg:var(--bg);--color-surface:var(--surface);--color-raised:var(--raised);--color-line:var(--line);--color-text:var(--text);--color-muted:var(--muted);--color-neon:var(--neon);--color-cyan:var(--cyan);--color-danger:var(--danger);--color-gold:var(--gold);--color-mod:var(--mod);--font-sans:var(--font-ui);--font-mono:var(--font-code)}
 body{background:var(--bg);color:var(--text);font-family:var(--font-ui),system-ui,sans-serif}
 :focus-visible{outline:2px solid var(--neon);outline-offset:2px}
 @layer components {
@@ -12,6 +12,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font-ui),system-ui
   .btn-on{border-color:var(--neon);color:var(--neon)}
   .btn-primary{background:var(--neon);border-color:var(--neon);color:var(--bg)}
   .btn-primary:hover{color:var(--bg);filter:brightness(1.1)}
-  .btn-danger{color:#ef4444}
-  .btn-danger:hover{color:#ef4444;border-color:#ef4444}
+  .btn-danger{color:var(--danger)}
+  .btn-danger:hover{color:var(--danger);border-color:var(--danger)}
 }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

@@ -27,7 +27,7 @@ export function AuthForm({ title, button, action, fields, next, notice, agree, c
   return (
     <div className="mx-auto max-w-sm py-14">
       <h1 className="mb-6 text-3xl font-bold">{title}</h1>
-      {notice && <p className="mb-4 text-red-500">{notice}</p>}
+      {notice && <p className="mb-4 text-danger">{notice}</p>}
       <form action={submit} className="space-y-4">
         {next && <input type="hidden" name="next" value={next} />}
         {fields.map((f) => f !== "password" ? (
@@ -69,7 +69,7 @@ export function AuthForm({ title, button, action, fields, next, notice, agree, c
         <button disabled={pending} className="w-full rounded bg-neon py-3 font-semibold text-bg disabled:opacity-60">
           {pending ? "Please wait…" : button}
         </button>
-        <p aria-live="polite" className={state.error ? "text-red-500" : "text-neon"}>
+        <p aria-live="polite" className={state.error ? "text-danger" : "text-neon"}>
           {state.error ?? state.message}
         </p>
       </form>
